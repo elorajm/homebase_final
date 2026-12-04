@@ -15,10 +15,13 @@
 		households: Household[];
 		initialHouseholdId: string;
 		dataNote: string;
+		/** Present only when a real session exists. See ProfileMenu. */
+		onSignOut?: () => void;
 		children: Snippet;
 	}
 
-	let { currentUser, households, initialHouseholdId, dataNote, children }: Props = $props();
+	let { currentUser, households, initialHouseholdId, dataNote, onSignOut, children }: Props =
+		$props();
 
 	// The switcher changes only what the shell displays. Pages keep showing the sample household.
 	let activeHouseholdId = $state<string>(untrack(() => initialHouseholdId));
@@ -72,7 +75,7 @@
 			<p class="hidden text-sm text-stone-600 lg:block">
 				Welcome back, {currentUser.displayName.split(' ')[0]}
 			</p>
-			<ProfileMenu displayName={currentUser.displayName} email={currentUser.email} />
+			<ProfileMenu displayName={currentUser.displayName} email={currentUser.email} {onSignOut} />
 		</div>
 	</header>
 

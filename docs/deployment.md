@@ -47,12 +47,12 @@ Preview deployments must not use production data. Give them the development proj
 
 Set these in Vercel for each environment that needs them. Use the same names as in [setup.md, section 7](setup.md#7-environment-variables).
 
-| Variable                    | Preview                      | Production                  | Notes                                                                                             |
-| --------------------------- | ---------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------- |
-| `PUBLIC_SUPABASE_URL`       | Development project URL      | Production project URL      | Public                                                                                            |
-| `PUBLIC_SUPABASE_ANON_KEY`  | Development anon key         | Production anon key         | Public. Safe only because RLS is enabled.                                                         |
-| `SUPABASE_SERVICE_ROLE_KEY` | Only if needed               | Only if needed              | Server only. Mark it as sensitive in Vercel. Never expose it to the browser.                      |
-| `INVITATION_HMAC_SECRET`    | A separate development value | A separate production value | Server only. Use different values per environment, so preview codes cannot be used in production. |
+| Variable                          | Preview                      | Production                  | Notes                                                                                             |
+| --------------------------------- | ---------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------- |
+| `PUBLIC_SUPABASE_URL`             | Development project URL      | Production project URL      | Public                                                                                            |
+| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Development publishable key  | Production publishable key  | Public. Safe only because RLS is enabled. Starts with `sb_publishable_`.                          |
+| `SUPABASE_SERVICE_ROLE_KEY`       | Only if needed               | Only if needed              | Server only. Mark it as sensitive in Vercel. Never expose it to the browser.                      |
+| `INVITATION_HMAC_SECRET`          | A separate development value | A separate production value | Server only. Use different values per environment, so preview codes cannot be used in production. |
 
 Rules:
 
@@ -69,7 +69,7 @@ Vercel keeps previous deployments, and any of them can be promoted again from th
 ### 3.1 Projects and keys
 
 - Create separate development and production projects. Never point a local `.env` at the production project.
-- The anon key is public. The service-role key bypasses RLS, so it stays out of client code, `PUBLIC_` variables, logs, and documentation.
+- The publishable key is public. The secret key bypasses RLS, so it stays out of client code, `PUBLIC_` variables, logs, and documentation. The app never reads it.
 - Keep the database password in a password manager. Do not store it in the repository.
 
 ### 3.2 Authentication settings

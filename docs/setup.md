@@ -116,50 +116,51 @@ Vitest has two projects, defined in `vite.config.ts`:
 
 ## 7. Environment variables
 
-The preview does not read any environment variables. The variables below are **planned** for the Supabase and invitation features.
-
-| Variable                    | Scope       | Needed from      | Purpose                                                                                                                 |
-| --------------------------- | ----------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_SUPABASE_URL`       | Public      | Supabase phase   | Project API URL from the Supabase dashboard. Read through `$env/static/public`.                                         |
-| `PUBLIC_SUPABASE_ANON_KEY`  | Public      | Supabase phase   | The anon key. It is safe to ship to browsers because RLS limits what it can read and write.                             |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Only if required | Bypasses RLS. Use only in server code, and only when no RLS-respecting alternative exists. Never prefix with `PUBLIC_`. |
-| `INVITATION_HMAC_SECRET`    | Server only | Invitation phase | Secret key for hashing invitation codes. Use at least 32 random bytes. Changing it invalidates outstanding invitations. |
+| Variable                          | Scope                        | Required          | Purpose                                                                                                                                        |
+| --------------------------------- | ---------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_SUPABASE_URL`             | Public (reaches the browser) | Only for Supabase | Project URL, such as `https://your-project-ref.supabase.co`. Use the project root only. Plain http is allowed only for a local Supabase stack. |
+| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public (reaches the browser) | Only for Supabase | Publishable key. It starts with `sb_publishable_`. It is safe in the browser, because row-level security limits what it can read and write.    |
 
 Rules:
 
-- Variables prefixed with `PUBLIC_` are available to browser code. Nothing else is. SvelteKit enforces this at build time.
-- The service-role key and the invitation secret must not appear in any file under `src/routes` that runs in the browser, in logs, in documentation, or in commits.
-- Local values go in a `.env` file at the project root. `.gitignore` already excludes `.env` and `.env.*`, so the file is not committed.
-- A `.env.example` file with placeholder values is **planned**. `.gitignore` already allows it through the `!.env.example` rule. Its values must be placeholders such as `your-project-url`, never real credentials.
-- Use separate Supabase projects for development and production, with separate values for each.
+- The variables are declared in `src/env.ts` and validated when the app starts. A malformed URL, or a secret key in the publishable-key slot, stops the app with a message that names the variable. The message never includes the value.
+- Both variables empty means the sample-data preview runs with the placeholder sign-in provider. One variable set and the other empty is reported as an invalid configuration.
+- Copy `.env.example` to `.env.local` and fill in the values. Git ignores `.env.local`, and it ignores `.env` and `.env.*` except `.env.example` and `.env.test`.
+- Never put a secret key or a database password in a `PUBLIC_` variable, in `.env.example`, in documentation, or in a commit. The app never reads a secret key.
+- On Vercel, set the same two variables for each environment in the project settings. Use separate Supabase projects for preview and production.
 
-Generate an invitation secret without extra tools (works on Windows, macOS, and Linux with Node.js):
+Generate a value that the app does not use yet, such as an invitation secret, without extra tools (Node.js only):
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ```
 
-Store the output in `.env` as `INVITATION_HMAC_SECRET=<output>`. Do not share it, and do not paste it into issues or chat.
+## 8. Supabase setup
 
-## 8. Supabase setup (planned)
+**Status:** prepared, not yet connected to a project. The browser and server clients, configuration validation, the authentication provider, the email confirmation route, and the foundation migration exist and pass their checks. Authentication has **not** been tested against a real Supabase project. Do not treat the sign-in pages as working until the steps below are complete and the test in step 9 passes.
 
-None of these steps are required yet. They describe the setup the team will follow once the Supabase features begin.
+The steps use Supabase's free tier. Dashboard labels can change, so search the dashboard for the names given here.
 
-1. **Create two Supabase projects**: one for development and one for production. Choose the same region for both.
-2. **Install the Supabase CLI** and start the local stack. The local stack runs in Docker.
-   ```sh
-   supabase init
-   supabase start
-   ```
-3. **Add the Supabase client packages** to the project. These are not installed yet:
-   ```sh
-   npm install @supabase/supabase-js @supabase/ssr
-   ```
-4. **Copy the project URL and anon key** from the Supabase dashboard into your local `.env`. Never copy the service-role key into a file that the browser can read.
-5. **Configure Auth** in the Supabase dashboard: set the Site URL, add `http://localhost:5173` and the planned Vercel preview and production URLs as redirect URLs, and enable email confirmation.
-6. **Apply migrations** from `supabase/migrations/` (planned). Migrations are the only way the schema changes. See [database.md](database.md#12-migrations-and-verification-planned).
-7. **Confirm RLS is enabled** on every table in the `public` schema before adding any data.
-8. **Enable Realtime** for the tables listed in [system.md, section 4.4](system.md#44-real-time-updates).
+1. **Create a Supabase account** at supabase.com and choose the **Free** plan for the project.
+2. **Create a project.** Use a name such as `homebase-dev` and choose a region near you. Set a database password and store it in a password manager. Do not store it in the repository or in `.env.local`.
+3. **Wait for provisioning** to finish. This takes a few minutes.
+4. **Copy the two values.** The project URL is under **Project Settings**, then **Data API**. The publishable key is under **Project Settings**, then **API Keys**. Create a publishable key if the project has none.
+5. **Create `.env`** by copying `.env.example`. Replace the two placeholders with the values from step 4. Git ignores the file, so do not commit it.
+6. **Configure the authentication URLs.** Under **Authentication**, then **URL Configuration**, set the Site URL to `http://localhost:5173`. Add `http://localhost:5173/auth/confirm` to the redirect URLs. Add the production URL later.
+7. **Update the email templates.** Under **Authentication**, then **Email Templates**, make the confirmation and recovery links point at the app. Each link should go to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup` for confirmation, or `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery` for password reset. Recovery links open the new-password page by default, so they need no `next` parameter. The app verifies the token on the server, so the link must carry the token hash and not a session token. The default Supabase templates use a different link format and will not work with this app.
+8. **Keep email confirmation enabled**, under **Authentication**, then **Sign In / Providers**, then **Email**. The app expects a confirmation step after registration.
+9. **Apply the foundation migration.** Applied to the `homebase-dev` project with the Supabase CLI. The remote migration history records `20261120120000`. To apply it again to a new project, run `npx supabase db push` after `npx supabase link`. The CLI is pinned in the commands rather than installed, and `supabase/.temp/` (the link state) is git-ignored.
+10. **Test sign-up and sign-in.** Run `npm run dev`, open `/register`, and create a test account with an address you control. Confirm the email, then sign in at `/login`. Expected result: the confirmation email arrives, the link opens the app signed in, and the dashboard loads. Record what happens. Do not describe authentication as working until this has been done.
+
+The automated end-to-end tests run in two modes. `npx playwright test` runs the sample preview, whatever `.env` contains. `HOMEBASE_E2E_CONNECTED=1 npx playwright test` uses the Supabase values in `.env`, and its checks cover redirects and validation only. Neither mode signs in, registers, or sends email.
+
+Local database checks, which do not touch any project, need PostgreSQL 15 or later on this machine. Run `PG_BIN="<folder with initdb, pg_ctl, and psql>" bash supabase/tests/local/run-local-checks.sh`. It creates a throwaway cluster, applies the migration, runs the foundation tests, and deletes the cluster. Do not run the test file against a hosted project. It creates users in the `auth` schema.
+
+Known gaps at this stage:
+
+- Without a Supabase configuration, the `(app)` pages stay open as the sample preview. With one, every signed-in page requires a verified session, and signed-out visitors go to `/login` with their destination kept.
+- Household creation and profile editing are not wired to the database yet. The signed-in pages still show sample households and data; only the person's name and email come from the session.
+- Generated database types are not yet in use. `src/lib/supabase/database.ts` is an empty placeholder until types are generated from the applied tables.
 
 ## 9. Code conventions
 

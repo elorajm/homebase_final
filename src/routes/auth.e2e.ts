@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 const AUTH_PAGES = [
 	{ path: '/login', heading: 'Sign in to HomeBase' },
 	{ path: '/register', heading: 'Create your account' },
-	{ path: '/forgot-password', heading: 'Reset your password' }
+	{ path: '/forgot-password', heading: 'Reset your password' },
+	{ path: '/reset-password', heading: 'Choose a new password' }
 ];
 
 for (const authPage of AUTH_PAGES) {
@@ -32,6 +33,10 @@ test('the authentication pages link to each other', async ({ page }) => {
 });
 
 test('sign-in validates the form and never signs anyone in', async ({ page }) => {
+	test.skip(
+		process.env.HOMEBASE_E2E_CONNECTED === '1',
+		'These messages describe the placeholder, which runs only without a Supabase configuration.'
+	);
 	await page.goto('/login');
 
 	await page.getByRole('button', { name: 'Sign in' }).click();
@@ -48,6 +53,10 @@ test('sign-in validates the form and never signs anyone in', async ({ page }) =>
 });
 
 test('registration reports that no account was created', async ({ page }) => {
+	test.skip(
+		process.env.HOMEBASE_E2E_CONNECTED === '1',
+		'These messages describe the placeholder, which runs only without a Supabase configuration.'
+	);
 	await page.goto('/register');
 
 	await page.getByLabel('Full name').fill('Sam Rivera');
@@ -61,6 +70,10 @@ test('registration reports that no account was created', async ({ page }) => {
 });
 
 test('password reset reports that no email was sent', async ({ page }) => {
+	test.skip(
+		process.env.HOMEBASE_E2E_CONNECTED === '1',
+		'These messages describe the placeholder, which runs only without a Supabase configuration.'
+	);
 	await page.goto('/forgot-password');
 
 	await page.getByLabel('Email address').fill('sam.rivera@example.com');
@@ -70,9 +83,28 @@ test('password reset reports that no email was sent', async ({ page }) => {
 	await expect(page).toHaveURL(/\/forgot-password$/);
 });
 
+test('password changes report that nothing was changed in the preview', async ({ page }) => {
+	test.skip(
+		process.env.HOMEBASE_E2E_CONNECTED === '1',
+		'These messages describe the placeholder, which runs only without a Supabase configuration.'
+	);
+	await page.goto('/reset-password');
+
+	await page.getByLabel('New password', { exact: true }).fill('example-password');
+	await page.getByLabel('Confirm new password').fill('example-password');
+	await page.getByRole('button', { name: 'Save new password' }).click();
+
+	await expect(page.getByText('Your password was not changed.', { exact: false })).toBeVisible();
+	await expect(page).toHaveURL(/\/reset-password$/);
+});
+
 test('the sample dashboard keeps the application shell and is still reachable', async ({
 	page
 }) => {
+	test.skip(
+		process.env.HOMEBASE_E2E_CONNECTED === '1',
+		'The sample dashboard link is hidden once sign-in is connected.'
+	);
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/login');
 

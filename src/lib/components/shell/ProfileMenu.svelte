@@ -6,9 +6,11 @@
 	interface Props {
 		displayName: string;
 		email: string;
+		/** Present only when a real session exists. Without it, the sign-out control stays disabled. */
+		onSignOut?: () => void;
 	}
 
-	let { displayName, email }: Props = $props();
+	let { displayName, email, onSignOut }: Props = $props();
 
 	let open = $state(false);
 	let container: HTMLDivElement | undefined = $state();
@@ -76,14 +78,27 @@
 				</li>
 			</ul>
 			<div class="mt-2 border-t border-stone-100 pt-2">
-				<button
-					type="button"
-					disabled
-					class="w-full rounded-lg px-3 py-2 text-left text-sm text-stone-500"
-				>
-					Sign out
-				</button>
-				<p class="px-3 pb-1 text-xs text-stone-600">Sign-in is not connected in this preview.</p>
+				{#if onSignOut}
+					<button
+						type="button"
+						onclick={() => {
+							close();
+							onSignOut();
+						}}
+						class="w-full rounded-lg px-3 py-2 text-left text-sm text-stone-800 hover:bg-stone-100"
+					>
+						Sign out
+					</button>
+				{:else}
+					<button
+						type="button"
+						disabled
+						class="w-full rounded-lg px-3 py-2 text-left text-sm text-stone-500"
+					>
+						Sign out
+					</button>
+					<p class="px-3 pb-1 text-xs text-stone-600">Sign-in is not connected in this preview.</p>
+				{/if}
 			</div>
 		</div>
 	{/if}

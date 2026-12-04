@@ -1,19 +1,23 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import FormField from '#lib/components/ui/FormField.svelte';
 	import PreviewNotice from '#lib/components/ui/PreviewNotice.svelte';
 	import { INPUT_CLASS } from '#lib/components/ui/form-styles';
-	import { describeAuthResult, AUTH_MESSAGES } from '#lib/auth/messages';
-	import { placeholderAuthProvider } from '#lib/auth/provider';
+	import { AUTH_MESSAGES, describeAuthResult } from '#lib/auth/messages';
+	import { getAuthConnection, getAuthProvider } from '#lib/auth/context';
 	import type { AuthProvider } from '#lib/auth/types';
 	import { validateEmail, validateSignInPassword } from '#lib/auth/validation';
 
 	interface Props {
-		/** Replaceable so the Supabase provider can be injected without changing this form. */
+		/** Defaults to the provider set by the root layout. Tests pass a fake here. */
 		provider?: AuthProvider;
+		/** Where to go after a successful sign-in. The sign-in page passes a checked in-app path. */
+		nextPath?: string;
 	}
 
-	let { provider = placeholderAuthProvider }: Props = $props();
+	let { provider = getAuthProvider(), nextPath = resolve('/(app)/dashboard') }: Props = $props();
+	const connected = getAuthConnection();
 
 	let email = $state('');
 	let password = $state('');
@@ -33,6 +37,13 @@
 		busy = true;
 		try {
 			const result = await provider.signIn({ email: email.trim(), password });
+			if (result.status === 'succeeded' && result.next === 'signed-in') {
+				// nextPath is a runtime value, so resolve() cannot type it. The sign-in page has already
+				// limited it to a path inside the application with safeNextPath.
+				// eslint-disable-next-line svelte/no-navigation-without-resolve
+				await goto(nextPath, { invalidateAll: true });
+				return;
+			}
 			notice = describeAuthResult(result, AUTH_MESSAGES.signIn);
 		} finally {
 			busy = false;
@@ -95,7 +106,9 @@
 	</button>
 
 	<p id="login-note" class="text-xs text-stone-600">
-		Authentication is not connected in this preview. Nothing you type here is sent or stored.
+		{#if connected()}Your email and password are checked by the sign-in service. This preview does
+			not store them.{:else}Authentication is not connected in this preview. Nothing you type here
+			is sent or stored.{/if}
 	</p>
 
 	{#if notice}

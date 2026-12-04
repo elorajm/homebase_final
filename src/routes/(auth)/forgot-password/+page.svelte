@@ -2,6 +2,9 @@
 	import { resolve } from '$app/paths';
 	import AuthCard from '#lib/components/auth/AuthCard.svelte';
 	import ForgotPasswordForm from '#lib/components/auth/ForgotPasswordForm.svelte';
+	import { getAuthConnection } from '#lib/auth/context';
+
+	const connected = getAuthConnection();
 </script>
 
 <svelte:head>
@@ -10,7 +13,9 @@
 
 <AuthCard
 	title="Reset your password"
-	description="Enter the email address for your account, and we will send a reset link when this feature is connected."
+	description={connected()
+		? 'Enter the email address for your account, and we will send a reset link.'
+		: 'Enter the email address for your account, and we will send a reset link when this feature is connected.'}
 >
 	<ForgotPasswordForm />
 

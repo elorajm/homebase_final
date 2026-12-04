@@ -2,8 +2,8 @@
 	import FormField from '#lib/components/ui/FormField.svelte';
 	import PreviewNotice from '#lib/components/ui/PreviewNotice.svelte';
 	import { INPUT_CLASS } from '#lib/components/ui/form-styles';
-	import { describeAuthResult, AUTH_MESSAGES } from '#lib/auth/messages';
-	import { placeholderAuthProvider } from '#lib/auth/provider';
+	import { AUTH_MESSAGES, describeAuthResult } from '#lib/auth/messages';
+	import { getAuthConnection, getAuthProvider } from '#lib/auth/context';
 	import type { AuthProvider } from '#lib/auth/types';
 	import { validateEmail } from '#lib/auth/validation';
 
@@ -11,7 +11,8 @@
 		provider?: AuthProvider;
 	}
 
-	let { provider = placeholderAuthProvider }: Props = $props();
+	let { provider = getAuthProvider() }: Props = $props();
+	const connected = getAuthConnection();
 
 	let email = $state('');
 	let error = $state<string | undefined>();
@@ -64,7 +65,9 @@
 	</button>
 
 	<p id="reset-note" class="text-xs text-stone-600">
-		Password reset is not connected in this preview. Nothing you type here is sent or stored.
+		{#if connected()}We ask the sign-in service to send a reset link. The reply is the same whether
+			or not the address has an account.{:else}Password reset is not connected in this preview.
+			Nothing you type here is sent or stored.{/if}
 	</p>
 
 	{#if notice}

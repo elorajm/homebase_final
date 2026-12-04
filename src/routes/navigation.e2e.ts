@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+// The sample pages need sign-in once Supabase is connected, so these tests cover the placeholder preview only.
+test.skip(
+	process.env.HOMEBASE_E2E_CONNECTED === '1',
+	'The sample pages require sign-in when Supabase is connected.'
+);
+
 /** Each page must return 200 and show its own heading. */
 const ROUTES = [
 	{ path: '/dashboard', heading: 'Welcome back, Sam' },

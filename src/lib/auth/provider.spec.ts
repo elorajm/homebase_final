@@ -11,10 +11,12 @@ describe('placeholderAuthProvider', () => {
 				password: 'example-password'
 			}),
 			placeholderAuthProvider.requestPasswordReset('sam@example.com'),
+			placeholderAuthProvider.updatePassword('example-password'),
 			placeholderAuthProvider.signOut()
 		]);
 
 		expect(results).toEqual([
+			{ status: 'not-connected' },
 			{ status: 'not-connected' },
 			{ status: 'not-connected' },
 			{ status: 'not-connected' },

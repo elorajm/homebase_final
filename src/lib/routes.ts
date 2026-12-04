@@ -21,7 +21,8 @@ export type AppRoute =
 export const AUTH_ROUTES = [
 	'/(auth)/login',
 	'/(auth)/register',
-	'/(auth)/forgot-password'
+	'/(auth)/forgot-password',
+	'/(auth)/reset-password'
 ] as const;
 
 export type AuthRoute = (typeof AUTH_ROUTES)[number];

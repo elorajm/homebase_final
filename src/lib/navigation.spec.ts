@@ -28,7 +28,12 @@ describe('route groups keep the public URLs', () => {
 		]);
 	});
 
-	it('serves the authentication pages at /login, /register, and /forgot-password', () => {
-		expect(AUTH_ROUTES.map(publicPathname)).toEqual(['/login', '/register', '/forgot-password']);
+	it('serves the authentication pages at /login, /register, /forgot-password, and /reset-password', () => {
+		expect(AUTH_ROUTES.map(publicPathname)).toEqual([
+			'/login',
+			'/register',
+			'/forgot-password',
+			'/reset-password'
+		]);
 	});
 });

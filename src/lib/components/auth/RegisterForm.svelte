@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import FormField from '#lib/components/ui/FormField.svelte';
 	import PreviewNotice from '#lib/components/ui/PreviewNotice.svelte';
 	import { INPUT_CLASS } from '#lib/components/ui/form-styles';
-	import { describeAuthResult, AUTH_MESSAGES } from '#lib/auth/messages';
-	import { placeholderAuthProvider } from '#lib/auth/provider';
+	import { AUTH_MESSAGES, describeAuthResult } from '#lib/auth/messages';
+	import { getAuthConnection, getAuthProvider } from '#lib/auth/context';
 	import type { AuthProvider } from '#lib/auth/types';
 	import {
 		MIN_PASSWORD_LENGTH,
@@ -17,7 +19,8 @@
 		provider?: AuthProvider;
 	}
 
-	let { provider = placeholderAuthProvider }: Props = $props();
+	let { provider = getAuthProvider() }: Props = $props();
+	const connected = getAuthConnection();
 
 	type FieldName = 'fullName' | 'email' | 'password' | 'confirmation';
 	const FIELD_NAMES: FieldName[] = ['fullName', 'email', 'password', 'confirmation'];
@@ -53,6 +56,10 @@
 				email: email.trim(),
 				password
 			});
+			if (result.status === 'succeeded' && result.next === 'signed-in') {
+				await goto(resolve('/(app)/dashboard'), { invalidateAll: true });
+				return;
+			}
 			notice = describeAuthResult(result, AUTH_MESSAGES.register);
 		} finally {
 			busy = false;
@@ -147,7 +154,9 @@
 	</button>
 
 	<p id="register-note" class="text-xs text-stone-600">
-		Account creation is not connected in this preview. Nothing you type here is sent or stored.
+		{#if connected()}Your details are sent to the sign-in service to create your account. This
+			preview does not store them.{:else}Account creation is not connected in this preview. Nothing
+			you type here is sent or stored.{/if}
 	</p>
 
 	{#if notice}
