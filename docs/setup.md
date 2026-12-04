@@ -137,7 +137,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 
 ## 8. Supabase setup
 
-**Status:** prepared, not yet connected to a project. The browser and server clients, configuration validation, the authentication provider, the email confirmation route, and the foundation migration exist and pass their checks. Authentication has **not** been tested against a real Supabase project. Do not treat the sign-in pages as working until the steps below are complete and the test in step 9 passes.
+**Status:** implemented against the `homebase-dev` project. The browser and server clients, session verification, the authentication provider, the email confirmation route, two migrations (foundation; tasks, points, and invitations), generated database types, and Supabase-backed data sources for every signed-in page exist. Both migrations pass the local SQL checks in step 11. At the time of writing the free-tier project was **paused** (status INACTIVE), so the second migration has not yet been pushed and end-to-end sign-in has not been re-verified; follow steps 9 and 10 after restoring it.
 
 The steps use Supabase's free tier. Dashboard labels can change, so search the dashboard for the names given here.
 
@@ -149,18 +149,18 @@ The steps use Supabase's free tier. Dashboard labels can change, so search the d
 6. **Configure the authentication URLs.** Under **Authentication**, then **URL Configuration**, set the Site URL to `http://localhost:5173`. Add `http://localhost:5173/auth/confirm` to the redirect URLs. Add the production URL later.
 7. **Update the email templates.** Under **Authentication**, then **Email Templates**, make the confirmation and recovery links point at the app. Each link should go to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup` for confirmation, or `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery` for password reset. Recovery links open the new-password page by default, so they need no `next` parameter. The app verifies the token on the server, so the link must carry the token hash and not a session token. The default Supabase templates use a different link format and will not work with this app.
 8. **Keep email confirmation enabled**, under **Authentication**, then **Sign In / Providers**, then **Email**. The app expects a confirmation step after registration.
-9. **Apply the foundation migration.** Applied to the `homebase-dev` project with the Supabase CLI. The remote migration history records `20261120120000`. To apply it again to a new project, run `npx supabase db push` after `npx supabase link`. The CLI is pinned in the commands rather than installed, and `supabase/.temp/` (the link state) is git-ignored.
+9. **Restore the project if it is paused, then apply the migrations.** Free-tier projects pause after a week without traffic, and a paused project does not resolve in DNS. In the Supabase dashboard open the `homebase-dev` project and choose **Restore project**; wait until the status is **Active**. Then run `npx supabase db push` from the repository root. The CLI is already linked (`supabase/.temp/`, git-ignored); if a fresh checkout asks, run `npx supabase link` first. The remote history should list `20261120120000` and `20261203120000`. Afterwards regenerate the client types with `npx supabase gen types typescript --linked --schema public > src/lib/supabase/database.ts` and re-add the aliases at the end of that file, or run the generator against the local cluster as described in step 11.
 10. **Test sign-up and sign-in.** Run `npm run dev`, open `/register`, and create a test account with an address you control. Confirm the email, then sign in at `/login`. Expected result: the confirmation email arrives, the link opens the app signed in, and the dashboard loads. Record what happens. Do not describe authentication as working until this has been done.
 
 The automated end-to-end tests run in two modes. `npx playwright test` runs the sample preview, whatever `.env` contains. `HOMEBASE_E2E_CONNECTED=1 npx playwright test` uses the Supabase values in `.env`, and its checks cover redirects and validation only. Neither mode signs in, registers, or sends email.
 
-Local database checks, which do not touch any project, need PostgreSQL 15 or later on this machine. Run `PG_BIN="<folder with initdb, pg_ctl, and psql>" bash supabase/tests/local/run-local-checks.sh`. It creates a throwaway cluster, applies the migration, runs the foundation tests, and deletes the cluster. Do not run the test file against a hosted project. It creates users in the `auth` schema.
+Local database checks, which do not touch any project, need PostgreSQL 15 or later on this machine. Run `PG_BIN="<folder with initdb, pg_ctl, and psql>" bash supabase/tests/local/run-local-checks.sh`. It creates a throwaway cluster, applies every migration in order, runs the foundation and points tests, and deletes the cluster. The same cluster technique works for `npx supabase gen types typescript --db-url postgresql://postgres@127.0.0.1:<port>/<db> --schema public` without Docker. Do not run the test file against a hosted project. It creates users in the `auth` schema.
 
 Known gaps at this stage:
 
-- Without a Supabase configuration, the `(app)` pages stay open as the sample preview. With one, every signed-in page requires a verified session, and signed-out visitors go to `/login` with their destination kept.
-- Household creation and profile editing are not wired to the database yet. The signed-in pages still show sample households and data; only the person's name and email come from the session.
-- Generated database types are not yet in use. `src/lib/supabase/database.ts` is an empty placeholder until types are generated from the applied tables.
+- Without a Supabase configuration, the `(app)` pages run the sample preview on in-memory data. With one, every signed-in page requires a verified session and reads and writes the database as that user; there is no fallback to sample data.
+- Invitation codes are generated and hashed inside the database (`create_invitation`, SHA-256 of the normalized code). The keyed HMAC with a server-only secret described in docs/database.md section 9 is not in place yet; adding it means hashing in a server route and rotating existing codes.
+- Real-time subscriptions are not implemented. Pages refresh their data after each change instead.
 
 ## 9. Code conventions
 

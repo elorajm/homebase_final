@@ -11,6 +11,12 @@ grant usage on schema public to anon, authenticated;
 
 create schema auth;
 
+-- Supabase installs pgcrypto in the `extensions` schema. The points migration uses its
+-- digest() and gen_random_bytes() for invitation codes.
+create schema extensions;
+create extension pgcrypto with schema extensions;
+grant usage on schema extensions to anon, authenticated;
+
 create table auth.users (
   id uuid primary key,
   email text,

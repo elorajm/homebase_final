@@ -18,10 +18,9 @@
 	import InvitationPanel from '#lib/components/household/InvitationPanel.svelte';
 	import JoinHouseholdForm from '#lib/components/household/JoinHouseholdForm.svelte';
 	import MemberList from '#lib/components/household/MemberList.svelte';
-	import { householdSource } from '#lib/data';
 	import type { CreatedInvitation, InvitationSummary } from '#lib/data/household';
 	import type { HouseholdDraft, InvitationDraft } from '#lib/domain/drafts';
-	import { canManageHousehold, householdErrorMessage } from '#lib/domain/household';
+	import { TIME_ZONES, canManageHousehold, householdErrorMessage } from '#lib/domain/household';
 	import { ROLE_LABELS } from '#lib/domain/labels';
 	import type { HouseholdRole, Member } from '#lib/domain/types';
 
@@ -79,34 +78,39 @@
 		if (!settings) return;
 		const householdId = settings.household.id;
 		void perform(
-			() => householdSource.updateHousehold(householdId, draft, memberId).then(() => undefined),
+			() =>
+				data.sources.household.updateHousehold(householdId, draft, memberId).then(() => undefined),
 			'Household details updated.'
 		);
 	}
 
 	function createHousehold(draft: HouseholdDraft) {
 		void perform(
-			() => householdSource.createHousehold(draft, memberId).then(() => undefined),
+			() => data.sources.household.createHousehold(draft, memberId).then(() => undefined),
 			`${draft.name} created. You are its admin, and it is now the household you are viewing.`
 		);
 	}
 
 	function joinHousehold(code: string) {
 		void perform(async () => {
-			const household = await householdSource.joinHousehold(code, memberId);
+			const household = await data.sources.household.joinHousehold(code, memberId);
 			notice = `You joined ${household.name} as a member.`;
 		}, null);
 	}
 
 	function switchHousehold(householdId: string) {
-		void perform(() => householdSource.selectHousehold(householdId, memberId), null);
+		void perform(() => data.sources.household.selectHousehold(householdId, memberId), null);
 	}
 
 	function createInvitation(draft: InvitationDraft) {
 		if (!settings) return;
 		const householdId = settings.household.id;
 		void perform(async () => {
-			createdInvitation = await householdSource.createInvitation(householdId, draft, memberId);
+			createdInvitation = await data.sources.household.createInvitation(
+				householdId,
+				draft,
+				memberId
+			);
 		}, null);
 	}
 
@@ -117,27 +121,29 @@
 		switch (action.kind) {
 			case 'role':
 				return void perform(
-					() => householdSource.changeRole(householdId, action.member.id, action.role, memberId),
+					() =>
+						data.sources.household.changeRole(householdId, action.member.id, action.role, memberId),
 					`${action.member.displayName} is now ${action.role === 'admin' ? 'an admin' : 'a member'}.`
 				);
 			case 'remove':
 				return void perform(
-					() => householdSource.removeMember(householdId, action.member.id, memberId),
+					() => data.sources.household.removeMember(householdId, action.member.id, memberId),
 					`${action.member.displayName} was removed from ${settings.household.name}.`
 				);
 			case 'leave':
 				return void perform(
-					() => householdSource.removeMember(householdId, memberId, memberId),
+					() => data.sources.household.removeMember(householdId, memberId, memberId),
 					`You left ${settings.household.name}.`
 				);
 			case 'delete':
 				return void perform(
-					() => householdSource.deleteHousehold(householdId, memberId),
+					() => data.sources.household.deleteHousehold(householdId, memberId),
 					`${settings.household.name} was deleted.`
 				);
 			case 'revoke':
 				return void perform(
-					() => householdSource.revokeInvitation(householdId, action.invitation.id, memberId),
+					() =>
+						data.sources.household.revokeInvitation(householdId, action.invitation.id, memberId),
 					'Invitation revoked. The code no longer works.'
 				);
 		}
@@ -221,7 +227,64 @@
 	{/if}
 </div>
 
-{#if data.settings.status === 'error'}
+{#if data.needsHousehold}
+	{@const defaultZone = TIME_ZONES.find((zone) => zone === data.currentUser.timeZone) ?? 'UTC'}
+	<div class="grid gap-6 xl:grid-cols-2">
+		<SectionCard
+			id="first-household"
+			title="Start a household"
+			description="You become its first admin and can invite others with a code."
+		>
+			<p class="mb-4 text-sm text-stone-600">
+				A household holds the chores, lists, events, and expenses you share with the people you live
+				with.
+			</p>
+			<button
+				type="button"
+				onclick={() => {
+					actionError = null;
+					createOpen = true;
+				}}
+				disabled={busy}
+				class={buttonClass('primary')}
+			>
+				Create a household
+			</button>
+		</SectionCard>
+
+		<SectionCard
+			id="join-household"
+			title="Join a household"
+			description="Enter an invitation code from one of its admins."
+		>
+			<JoinHouseholdForm {busy} onJoin={joinHousehold} hintCode={data.joinHint} />
+		</SectionCard>
+	</div>
+
+	<Dialog
+		id="create-household"
+		open={createOpen}
+		title="Create a household"
+		description="You become its first admin and can invite others with a code."
+		onClose={() => {
+			if (!busy) createOpen = false;
+		}}
+	>
+		{#if actionError && createOpen}
+			<p role="alert" class="mb-4 text-sm font-medium text-apricot-800">{actionError}</p>
+		{/if}
+		{#if createOpen}
+			<HouseholdDetailsForm
+				idPrefix="new-household"
+				initial={{ name: '', timeZone: defaultZone, currencyCode: 'USD' }}
+				submitLabel="Create household"
+				{busy}
+				onSubmit={createHousehold}
+				onCancel={() => (createOpen = false)}
+			/>
+		{/if}
+	</Dialog>
+{:else if data.settings.status === 'error'}
 	<ErrorState title="The household could not be loaded" description={data.settings.message}>
 		<button
 			type="button"

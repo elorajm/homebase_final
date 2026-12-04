@@ -1,20 +1,60 @@
+import type { HomeBaseSupabaseClient } from '#lib/supabase/database';
 import type { DashboardSource } from './dashboard';
 import type { HouseholdSource } from './household';
 import type { LeaderboardSource } from './leaderboard';
 import { createMockDashboardSource } from './mock-dashboard-source';
 import { createMockHouseholdSource } from './mock-household-source';
 import { createMockLeaderboardSource } from './mock-leaderboard-source';
+import { createMockProfileSource } from './mock-profile-source';
 import { createMockTaskSource } from './mock-task-source';
+import type { ProfileSource } from './profile';
+import { createSupabaseDashboardSource } from './supabase/dashboard-source';
+import { createSupabaseHouseholdSource } from './supabase/household-source';
+import { createSupabaseLeaderboardSource } from './supabase/leaderboard-source';
+import { createSupabaseProfileSource } from './supabase/profile-source';
+import { createSupabaseTaskSource } from './supabase/task-source';
 import type { TaskSource } from './tasks';
 
+/** Every data source a signed-in page uses. Pages receive this from the `(app)` layout. */
+export interface Sources {
+	dashboard: DashboardSource;
+	household: HouseholdSource;
+	task: TaskSource;
+	leaderboard: LeaderboardSource;
+	profile: ProfileSource;
+}
+
+/** Sources backed by the Supabase project. Used whenever the app is configured. */
+export function createSupabaseSources(client: HomeBaseSupabaseClient): Sources {
+	return {
+		dashboard: createSupabaseDashboardSource(client),
+		household: createSupabaseHouseholdSource(client),
+		task: createSupabaseTaskSource(client),
+		leaderboard: createSupabaseLeaderboardSource(client),
+		profile: createSupabaseProfileSource(client)
+	};
+}
+
 /**
- * The data sources the pages use. Today every source is backed by the shared mock state.
- * To connect Supabase later, build the client sources here and leave the pages unchanged.
+ * Sources backed by the in-memory sample data. Used only when no Supabase configuration is
+ * present (the documented sample preview, also used by the end-to-end tests). A configured
+ * deployment never falls back to these.
  */
-export const dashboardSource: DashboardSource = createMockDashboardSource();
-export const householdSource: HouseholdSource = createMockHouseholdSource();
-export const taskSource: TaskSource = createMockTaskSource();
-export const leaderboardSource: LeaderboardSource = createMockLeaderboardSource();
+export function createMockSources(): Sources {
+	return {
+		dashboard: createMockDashboardSource(),
+		household: createMockHouseholdSource(),
+		task: createMockTaskSource(),
+		leaderboard: createMockLeaderboardSource(),
+		profile: createMockProfileSource()
+	};
+}
+
+const mockSources = createMockSources();
+
+export function createSources(client: HomeBaseSupabaseClient | null): Sources {
+	return client ? createSupabaseSources(client) : mockSources;
+}
 
 /** The `invalidate` key that reruns the dashboard load after a change. */
 export const DASHBOARD_DEPENDENCY = 'app:dashboard';

@@ -5,6 +5,7 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import ErrorState from '#lib/components/ui/ErrorState.svelte';
+	import NoHousehold from '#lib/components/shell/NoHousehold.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import RankCard from '#lib/components/leaderboard/RankCard.svelte';
 	import { formatDate } from '#lib/domain/format';
@@ -29,7 +30,9 @@
 	breadcrumbs={[{ label: 'Home', href: '/(app)/dashboard' }, { label: 'Leaderboard' }]}
 />
 
-{#if data.loadError}
+{#if data.needsHousehold}
+	<NoHousehold feature="the leaderboard" />
+{:else if data.loadError}
 	<ErrorState title="The leaderboard could not be loaded" description={data.loadError} />
 {:else if leader}
 	<section

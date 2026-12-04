@@ -11,7 +11,8 @@
 	import ErrorState from '#lib/components/ui/ErrorState.svelte';
 	import PreviewNotice from '#lib/components/ui/PreviewNotice.svelte';
 	import { buttonClass } from '#lib/components/ui/button-styles';
-	import { DASHBOARD_DEPENDENCY, dashboardSource } from '#lib/data';
+	import { DASHBOARD_DEPENDENCY } from '#lib/data';
+	import NoHousehold from '#lib/components/shell/NoHousehold.svelte';
 	import { SAMPLE_TODAY } from '#lib/mock/sample-data';
 
 	let { data }: PageProps = $props();
@@ -37,7 +38,7 @@
 		busy = true;
 		toggleError = null;
 		try {
-			await dashboardSource.toggleTask(data.householdId, taskId, data.currentUser.id);
+			await data.sources.dashboard.toggleTask(data.householdId, taskId, data.currentUser.id);
 			await invalidate(DASHBOARD_DEPENDENCY);
 		} catch (error) {
 			toggleError =
@@ -68,7 +69,9 @@
 	{summary}
 />
 
-{#if data.dashboard.status === 'error'}
+{#if data.needsHousehold}
+	<NoHousehold feature="the dashboard" />
+{:else if data.dashboard.status === 'error'}
 	<ErrorState title="The dashboard could not be loaded" description={data.dashboard.message}>
 		<button type="button" class={buttonClass('primary')} onclick={retry} disabled={busy}>
 			{busy ? 'Trying again…' : 'Try again'}

@@ -3,7 +3,6 @@
 	import { resolve } from '$app/paths';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import { getAuthProvider } from '#lib/auth/context';
-	import { householdSource } from '#lib/data';
 	import type { LayoutProps } from './$types';
 
 	/** The signed-in application shell. Authentication pages live in the (auth) group instead. */
@@ -19,7 +18,7 @@
 
 	/** Switching households changes what every page shows, so every load function reruns. */
 	async function selectHousehold(householdId: string) {
-		await householdSource.selectHousehold(householdId, data.currentUser.id);
+		await data.sources.household.selectHousehold(householdId, data.currentUser.id);
 		await invalidateAll();
 	}
 </script>
@@ -27,7 +26,7 @@
 <AppShell
 	currentUser={data.currentUser}
 	households={data.households}
-	initialHouseholdId={data.activeHouseholdId}
+	initialHouseholdId={data.activeHouseholdId ?? ''}
 	dataNote={data.dataNote}
 	onSelectHousehold={selectHousehold}
 	onSignOut={data.authUser ? signOut : undefined}

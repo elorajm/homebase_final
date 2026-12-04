@@ -13,7 +13,7 @@
 	import TaskCard from '#lib/components/tasks/TaskCard.svelte';
 	import TaskFilterBar from '#lib/components/tasks/TaskFilterBar.svelte';
 	import AddTaskForm from '#lib/components/tasks/AddTaskForm.svelte';
-	import { taskSource } from '#lib/data';
+	import NoHousehold from '#lib/components/shell/NoHousehold.svelte';
 	import type { TaskDraft } from '#lib/domain/drafts';
 	import { householdErrorMessage } from '#lib/domain/household';
 	import { canCompleteTask, canManageTasks, filterTasks, type TaskFilter } from '#lib/domain/tasks';
@@ -90,12 +90,16 @@
 		if (!task) return;
 		void perform(async () => {
 			if (task.completed) {
-				const { pointsReversed } = await taskSource.reopenTask(householdId, taskId, memberId);
+				const { pointsReversed } = await data.sources.task.reopenTask(
+					householdId,
+					taskId,
+					memberId
+				);
 				return pointsReversed > 0
 					? `Reopened “${task.title}”. ${pointsReversed} points were given back.`
 					: `Reopened “${task.title}”.`;
 			}
-			const result = await taskSource.completeTask(householdId, taskId, memberId);
+			const result = await data.sources.task.completeTask(householdId, taskId, memberId);
 			const earner = result.awardedToId ? memberById.get(result.awardedToId)?.displayName : null;
 			return result.pointsAwarded > 0 && earner
 				? `Completed “${task.title}”. ${earner} earned ${result.pointsAwarded} points.`
@@ -107,7 +111,7 @@
 		if (!list) return Promise.resolve(false);
 		const householdId = list.household.id;
 		return perform(async () => {
-			const task = await taskSource.createTask(householdId, draft, memberId);
+			const task = await data.sources.task.createTask(householdId, draft, memberId);
 			return `Added “${task.title}”.`;
 		});
 	}
@@ -117,7 +121,7 @@
 		const householdId = list.household.id;
 		const taskId = editing.id;
 		return perform(async () => {
-			const task = await taskSource.updateTask(householdId, taskId, draft, memberId);
+			const task = await data.sources.task.updateTask(householdId, taskId, draft, memberId);
 			editing = null;
 			return `Updated “${task.title}”.`;
 		});
@@ -128,7 +132,7 @@
 		const householdId = list.household.id;
 		const task = archiving;
 		void perform(async () => {
-			await taskSource.archiveTask(householdId, task.id, memberId);
+			await data.sources.task.archiveTask(householdId, task.id, memberId);
 			archiving = null;
 			return `Archived “${task.title}”. Its completions and points are kept.`;
 		});
@@ -169,7 +173,9 @@
 	{/if}
 </div>
 
-{#if data.list.status === 'error'}
+{#if data.needsHousehold}
+	<NoHousehold feature="tasks and chores" />
+{:else if data.list.status === 'error'}
 	<ErrorState title="The task list could not be loaded" description={data.list.message}>
 		<button
 			type="button"

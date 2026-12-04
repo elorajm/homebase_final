@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the foundation migration and its tests on a throwaway local PostgreSQL cluster.
+# Runs every migration and the SQL tests on a throwaway local PostgreSQL cluster.
 #
 # Requirements: PostgreSQL 15 or later (server and client tools). Set PG_BIN to the folder that
 # contains initdb, pg_ctl, and psql. Example on Windows Git Bash:
@@ -41,7 +41,11 @@ run_sql() {
 }
 
 run_sql "$ROOT/supabase/tests/local/auth-stub.sql"
-run_sql "$ROOT/supabase/migrations/20261120120000_initial_foundation.sql"
+# Every migration, in timestamp order, exactly as `supabase db push` applies them.
+for migration in "$ROOT"/supabase/migrations/*.sql; do
+	run_sql "$migration"
+done
 run_sql "$ROOT/supabase/tests/local/foundation.test.sql"
+run_sql "$ROOT/supabase/tests/local/points.test.sql"
 
-echo "Foundation migration checks passed on a throwaway local cluster."
+echo "Migration checks passed on a throwaway local cluster."
