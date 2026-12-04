@@ -1,26 +1,20 @@
 import type { PageLoad } from './$types';
-import {
-	SAMPLE_ACTIVE_HOUSEHOLD,
-	SAMPLE_CURRENT_USER,
-	SAMPLE_EVENTS,
-	SAMPLE_EXPENSES,
-	SAMPLE_GROCERY_ITEMS,
-	SAMPLE_GROCERY_LIST_NAME,
-	SAMPLE_MEMBERS,
-	SAMPLE_POINT_TRANSACTIONS,
-	SAMPLE_TASKS,
-	SAMPLE_TODAY
-} from '#lib/mock/sample-data';
+import { DASHBOARD_DEPENDENCY, dashboardSource } from '#lib/data';
+import { loadDashboard, parseDashboardPreview } from '#lib/data/dashboard';
 
-export const load: PageLoad = () => ({
-	today: SAMPLE_TODAY,
-	household: SAMPLE_ACTIVE_HOUSEHOLD,
-	currentUser: SAMPLE_CURRENT_USER,
-	members: SAMPLE_MEMBERS,
-	tasks: SAMPLE_TASKS,
-	events: SAMPLE_EVENTS,
-	groceryListName: SAMPLE_GROCERY_LIST_NAME,
-	groceryItems: SAMPLE_GROCERY_ITEMS,
-	expenses: SAMPLE_EXPENSES,
-	transactions: SAMPLE_POINT_TRANSACTIONS
-});
+/**
+ * Loads the dashboard through the active data source. The page re-runs this load by
+ * calling `invalidate(DASHBOARD_DEPENDENCY)` after a chore is toggled, which is the same
+ * flow a GraphQL mutation followed by a refetch would use.
+ */
+export const load: PageLoad = async ({ parent, url, depends }) => {
+	depends(DASHBOARD_DEPENDENCY);
+	const { currentUser, activeHouseholdId } = await parent();
+
+	const dashboard = await loadDashboard(dashboardSource, {
+		householdId: activeHouseholdId,
+		preview: parseDashboardPreview(url.searchParams.get('preview'))
+	});
+
+	return { currentUser, householdId: activeHouseholdId, dashboard };
+};

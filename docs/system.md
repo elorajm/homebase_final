@@ -58,6 +58,7 @@ The placeholder stores no passwords, creates no sessions, and makes no network c
 ### 2.3 Current frontend behavior
 
 - All data comes from typed sample data in `src/lib/mock/`. Nothing is saved, and reloading the page restores the sample data.
+- The dashboard reads through a data-source seam. `src/lib/data/dashboard.ts` defines the `DashboardSource` interface and result types, `src/lib/data/mock-dashboard-source.ts` implements it against the shared in-memory state in `src/lib/mock/state.ts`, and `src/lib/data/index.ts` chooses the active source. A GraphQL client replaces the mock source there without changing the page or its components. The page handles an empty household and a failed load; open `/dashboard?preview=empty` or `/dashboard?preview=error` to see those states.
 - Forms and toggles change only the screen they are on. Each form says that its change is not saved.
 - The household switcher changes the household name in the header. The pages keep showing the sample household.
 - Sign-out and password changes are shown as disabled controls, with a note that sign-in is not connected.
