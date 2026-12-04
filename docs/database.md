@@ -1,6 +1,6 @@
 # HomeBase Database Design
 
-> **Status: planned.** No migrations exist yet. This document defines the schema the team will implement with Supabase PostgreSQL. Column names, constraints, and function names here are the intended design.
+> **Status: implemented.** Two migrations in `supabase/migrations/` (`20261120120000_initial_foundation.sql` for profiles, households, and memberships; `20261203120000_tasks_points_invitations.sql` for invitations, tasks, completions, the point ledger, and their functions) are applied to the `homebase-dev` project. The generated client types live in `src/lib/supabase/database.ts`. Where this document and a migration differ, the migration is the source of truth; the known difference is the invitation hash (section 9), which is SHA-256 inside the database rather than a keyed HMAC.
 
 ## 1. Conventions
 

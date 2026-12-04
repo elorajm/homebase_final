@@ -1,6 +1,6 @@
 # HomeBase API Design
 
-> **Status: planned.** None of these routes exist yet. This document specifies the paths, methods, payloads, and status codes to implement. A route should be described as implemented only after its handler and tests exist.
+> **Status: design reference, not implemented.** The shipped application does not expose these JSON routes. Pages call Supabase directly as the signed-in user: reads go through PostgREST under row-level security, and privileged writes call the database functions in [database.md](database.md). The error codes and permission rules below are still the ones those functions raise and the data sources map (`src/lib/data/supabase/errors.ts`). Implement a route from this document only if a client other than the SvelteKit app needs it.
 
 ## 1. Conventions
 

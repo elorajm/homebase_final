@@ -9,7 +9,7 @@ import type {
 	HouseholdSource,
 	ShellHouseholds
 } from '../household';
-import { household as unwrap } from './errors';
+import { household as unwrap, toHouseholdError } from './errors';
 import {
 	toHousehold,
 	toHouseholdUpdate,
@@ -166,7 +166,9 @@ export function createSupabaseHouseholdSource(client: HomeBaseSupabaseClient): H
 		},
 
 		async deleteHousehold(householdId, memberId) {
-			unwrap(await client.rpc('delete_household', { p_household_id: householdId }));
+			// The function returns void, so only an error means the deletion did not happen.
+			const { error } = await client.rpc('delete_household', { p_household_id: householdId });
+			if (error) throw toHouseholdError(error);
 			const remaining = await memberships(memberId);
 			await setActive(remaining[0]?.household.id ?? null, memberId);
 		},

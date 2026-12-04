@@ -2,8 +2,9 @@ import { defineConfig } from '@playwright/test';
 
 /**
  * Two modes:
- * - Placeholder (default): the Supabase variables are cleared for the server, so the app runs its
- *   sample preview whatever `.env` contains.
+ * - Placeholder (default): the Supabase variables are cleared for the server and the sample preview
+ *   is requested explicitly (`HOMEBASE_SAMPLE_PREVIEW=1`, because a production build refuses to
+ *   serve sample data otherwise), so the app runs its sample preview whatever `.env` contains.
  * - Connected (HOMEBASE_E2E_CONNECTED=1): the server uses the values in `.env`. The connected tests
  *   check routing and validation only. They never sign in, register, or send an email.
  */
@@ -18,7 +19,12 @@ export default defineConfig({
 		port: 4173,
 		env: connected
 			? inherited
-			: { ...inherited, PUBLIC_SUPABASE_URL: '', PUBLIC_SUPABASE_PUBLISHABLE_KEY: '' }
+			: {
+					...inherited,
+					PUBLIC_SUPABASE_URL: '',
+					PUBLIC_SUPABASE_PUBLISHABLE_KEY: '',
+					HOMEBASE_SAMPLE_PREVIEW: '1'
+				}
 	},
 	testMatch: '**/*.e2e.{ts,js}'
 });

@@ -1,19 +1,35 @@
 import type { Handle } from '@sveltejs/kit/hooks';
+import { dev } from '$app/env';
+import { HOMEBASE_SAMPLE_PREVIEW } from '$app/env/private';
 import { currentSupabaseConfig } from '#lib/supabase/environment';
 import { createServerSupabase } from '#lib/server/supabase';
+import { sampleDataBlockReason } from '#lib/sample-preview';
 import { readVerifiedSession } from '#lib/server/session';
 
 /**
  * Creates the request's Supabase client and session reader.
  *
- * Without valid configuration, every request gets a null client and no session, and the app
- * keeps using the placeholder provider. Invalid configuration is logged once per request, without
- * the values, so the problem is visible during setup.
+ * Without configuration, development serves the sample preview. A production build does so only
+ * when `HOMEBASE_SAMPLE_PREVIEW=1` is set on purpose; otherwise, and whenever the configuration
+ * is invalid, every request gets a 503 with a message that names the problem but never a value.
  */
 export const handle: Handle = async ({ event, resolve }) => {
 	// Headers that must accompany cookie writes so that no cache stores a user's session.
 	const cacheHeaders: Record<string, string> = {};
 	const state = currentSupabaseConfig();
+
+	const blocked = sampleDataBlockReason({
+		state,
+		dev,
+		samplePreviewAllowed: HOMEBASE_SAMPLE_PREVIEW
+	});
+	if (blocked) {
+		console.error(blocked);
+		return new Response(blocked, {
+			status: 503,
+			headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+		});
+	}
 
 	if (state.status === 'configured') {
 		const supabase = createServerSupabase(state.config, {
@@ -28,9 +44,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.supabase = supabase;
 		event.locals.safeGetSession = () => readVerifiedSession(supabase.auth);
 	} else {
-		if (state.status === 'invalid') {
-			console.error(`Supabase configuration is invalid: ${state.problems.join(' ')}`);
-		}
 		event.locals.supabase = null;
 		event.locals.safeGetSession = () => Promise.resolve({ session: null, user: null });
 	}

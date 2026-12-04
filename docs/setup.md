@@ -1,18 +1,18 @@
 # HomeBase Setup Guide
 
-This guide gets a new developer from a fresh clone to a running copy of the application. It covers only what the repository supports today. Steps that depend on Supabase, Vercel, or GitHub Actions are marked **planned**.
+This guide gets a new developer from a fresh clone to a running copy of the application. It covers only what the repository supports today. Steps that depend on Vercel or GitHub Actions are marked **planned**.
 
-> **Current state:** the repository runs a frontend preview. Every planned page is built on sample data, and the public sign-in pages are placeholders. There is no database connection, no real authentication, and no environment variables are required yet.
+> **Current state:** accounts, households, invitations, tasks, points, the leaderboard, the dashboard, and profiles run on the `homebase-dev` Supabase project. Both migrations are applied there, and the flows were verified end to end on 2026-12-03 (section 10.3). Grocery lists, the calendar, and expenses are still interface previews on sample data. In development the app runs on the sample preview when the two Supabase variables are empty; a production build refuses to serve in that case (section 7).
 
 ## 1. Prerequisites
 
-| Requirement  | Version or detail       | Notes                                                                                                        |
-| ------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Node.js      | 22.17 or later          | Set by `@sveltejs/kit` 3.4.0 (`engines.node >= 22.17`). Verified with v22.19.0.                              |
-| npm          | Ships with Node.js      | Verified with npm 10.9.3. `.npmrc` sets `engine-strict=true`, so npm refuses to install on an older Node.js. |
-| Git          | Any recent version      |                                                                                                              |
-| Chromium     | Installed by Playwright | Needed for browser component tests and end-to-end tests. See section 6.                                      |
-| Supabase CLI | **Planned**             | Needed for the local database stack. Requires Docker. See section 8.                                         |
+| Requirement  | Version or detail          | Notes                                                                                                                              |
+| ------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js      | 22.17 or later             | Set by `@sveltejs/kit` 3.4.0 (`engines.node >= 22.17`). Verified with v22.19.0.                                                    |
+| npm          | Ships with Node.js         | Verified with npm 10.9.3. `.npmrc` sets `engine-strict=true`, so npm refuses to install on an older Node.js.                       |
+| Git          | Any recent version         |                                                                                                                                    |
+| Chromium     | Installed by Playwright    | Needed for browser component tests and end-to-end tests. See section 6.                                                            |
+| Supabase CLI | Run through `npx supabase` | Needed to push migrations and regenerate types against the linked project. Docker is needed only for a local stack. See section 8. |
 
 The dependencies declare these minimums, and Node.js 22.17 or later satisfies all of them:
 
@@ -116,15 +116,16 @@ Vitest has two projects, defined in `vite.config.ts`:
 
 ## 7. Environment variables
 
-| Variable                          | Scope                        | Required          | Purpose                                                                                                                                        |
-| --------------------------------- | ---------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_SUPABASE_URL`             | Public (reaches the browser) | Only for Supabase | Project URL, such as `https://your-project-ref.supabase.co`. Use the project root only. Plain http is allowed only for a local Supabase stack. |
-| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public (reaches the browser) | Only for Supabase | Publishable key. It starts with `sb_publishable_`. It is safe in the browser, because row-level security limits what it can read and write.    |
+| Variable                          | Scope                        | Required          | Purpose                                                                                                                                               |
+| --------------------------------- | ---------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_SUPABASE_URL`             | Public (reaches the browser) | Only for Supabase | Project URL, such as `https://your-project-ref.supabase.co`. Use the project root only. Plain http is allowed only for a local Supabase stack.        |
+| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public (reaches the browser) | Only for Supabase | Publishable key. It starts with `sb_publishable_`. It is safe in the browser, because row-level security limits what it can read and write.           |
+| `HOMEBASE_SAMPLE_PREVIEW`         | Server only                  | No                | Set to `1` to serve the sample-data preview from a production build without Supabase. The end-to-end tests set it. Never set it on a real deployment. |
 
 Rules:
 
 - The variables are declared in `src/env.ts` and validated when the app starts. A malformed URL, or a secret key in the publishable-key slot, stops the app with a message that names the variable. The message never includes the value.
-- Both variables empty means the sample-data preview runs with the placeholder sign-in provider. One variable set and the other empty is reported as an invalid configuration.
+- Both variables empty means the sample-data preview runs with the placeholder sign-in provider, but only in development. A production build (`npm run build`, Vercel) answers every request with HTTP 503 and a message naming the missing variables, unless `HOMEBASE_SAMPLE_PREVIEW=1` requests the preview on purpose. One variable set and the other empty is an invalid configuration, which is refused in every mode. Production can therefore never fall back to sample data silently (`src/hooks.server.ts`, [ADR 005](adrs/005-production-configuration-guard.md)).
 - Copy `.env.example` to `.env.local` and fill in the values. Git ignores `.env.local`, and it ignores `.env` and `.env.*` except `.env.example` and `.env.test`.
 - Never put a secret key or a database password in a `PUBLIC_` variable, in `.env.example`, in documentation, or in a commit. The app never reads a secret key.
 - On Vercel, set the same two variables for each environment in the project settings. Use separate Supabase projects for preview and production.
@@ -137,7 +138,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 
 ## 8. Supabase setup
 
-**Status:** implemented against the `homebase-dev` project. The browser and server clients, session verification, the authentication provider, the email confirmation route, two migrations (foundation; tasks, points, and invitations), generated database types, and Supabase-backed data sources for every signed-in page exist. Both migrations pass the local SQL checks in step 11. At the time of writing the free-tier project was **paused** (status INACTIVE), so the second migration has not yet been pushed and end-to-end sign-in has not been re-verified; follow steps 9 and 10 after restoring it.
+**Status:** implemented and verified against the `homebase-dev` project. The browser and server clients, session verification, the authentication provider, the email confirmation route, two migrations (foundation; tasks, points, and invitations), generated database types, and Supabase-backed data sources for the dashboard, tasks, leaderboard, household, and profile pages exist. Both migrations are applied to `homebase-dev` and pass the local SQL checks in step 11. Sign-in through the application and every household, task, and points flow were verified on 2026-12-03 (section 10.3).
 
 The steps use Supabase's free tier. Dashboard labels can change, so search the dashboard for the names given here.
 
@@ -149,8 +150,8 @@ The steps use Supabase's free tier. Dashboard labels can change, so search the d
 6. **Configure the authentication URLs.** Under **Authentication**, then **URL Configuration**, set the Site URL to `http://localhost:5173`. Add `http://localhost:5173/auth/confirm` to the redirect URLs. Add the production URL later.
 7. **Update the email templates.** Under **Authentication**, then **Email Templates**, make the confirmation and recovery links point at the app. Each link should go to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup` for confirmation, or `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery` for password reset. Recovery links open the new-password page by default, so they need no `next` parameter. The app verifies the token on the server, so the link must carry the token hash and not a session token. The default Supabase templates use a different link format and will not work with this app.
 8. **Keep email confirmation enabled**, under **Authentication**, then **Sign In / Providers**, then **Email**. The app expects a confirmation step after registration.
-9. **Restore the project if it is paused, then apply the migrations.** Free-tier projects pause after a week without traffic, and a paused project does not resolve in DNS. In the Supabase dashboard open the `homebase-dev` project and choose **Restore project**; wait until the status is **Active**. Then run `npx supabase db push` from the repository root. The CLI is already linked (`supabase/.temp/`, git-ignored); if a fresh checkout asks, run `npx supabase link` first. The remote history should list `20261120120000` and `20261203120000`. Afterwards regenerate the client types with `npx supabase gen types typescript --linked --schema public > src/lib/supabase/database.ts` and re-add the aliases at the end of that file, or run the generator against the local cluster as described in step 11.
-10. **Test sign-up and sign-in.** Run `npm run dev`, open `/register`, and create a test account with an address you control. Confirm the email, then sign in at `/login`. Expected result: the confirmation email arrives, the link opens the app signed in, and the dashboard loads. Record what happens. Do not describe authentication as working until this has been done.
+9. **Restore the project if it is paused, then apply the migrations.** Free-tier projects pause after a week without traffic, and a paused project does not resolve in DNS. In the Supabase dashboard open the `homebase-dev` project and choose **Restore project**; wait until the status is **Active**. Then run `npx supabase db push --remote --dry-run` to see what would be applied, and `npx supabase db push --remote` to apply it. The installed CLI targets the local Docker stack unless `--remote` is given. The CLI is already linked (`supabase/.temp/`, git-ignored); if a fresh checkout asks, run `npx supabase link` first. `npx supabase migration list --remote` should list `20261120120000` and `20261203120000` in both columns, which is the state of `homebase-dev` today. After a new migration, regenerate the client types with `npx supabase gen types typescript --linked --schema public > src/lib/supabase/database.ts` and re-add the aliases at the end of that file, or run the generator against the local cluster as described in step 11.
+10. **Test sign-up and sign-in.** Run `npm run dev`, open `/register`, and create a test account with an address you control. Confirm the email, then sign in at `/login`. Expected result: the confirmation email arrives, the link opens the app signed in, and the dashboard loads. Sign-in with an existing confirmed account was verified through the application on 2026-12-03. Supabase's built-in email service allows only a few messages per hour, so new-account confirmation tests must be spaced out or use a custom SMTP provider.
 
 The automated end-to-end tests run in two modes. `npx playwright test` runs the sample preview, whatever `.env` contains. `HOMEBASE_E2E_CONNECTED=1 npx playwright test` uses the Supabase values in `.env`, and its checks cover redirects and validation only. Neither mode signs in, registers, or sends email.
 
@@ -158,7 +159,8 @@ Local database checks, which do not touch any project, need PostgreSQL 15 or lat
 
 Known gaps at this stage:
 
-- Without a Supabase configuration, the `(app)` pages run the sample preview on in-memory data. With one, every signed-in page requires a verified session and reads and writes the database as that user; there is no fallback to sample data.
+- Without a Supabase configuration, the `(app)` pages run the sample preview on in-memory data in development only. With one, every signed-in page requires a verified session and reads and writes the database as that user; there is no fallback to sample data, and a production build without configuration refuses to serve (section 7).
+- Grocery lists, the calendar, and expenses are interface previews on sample data in every mode. Their forms change the screen only.
 - Invitation codes are generated and hashed inside the database (`create_invitation`, SHA-256 of the normalized code). The keyed HMAC with a server-only secret described in docs/database.md section 9 is not in place yet; adding it means hashing in a server route and rotating existing codes.
 - Real-time subscriptions are not implemented. Pages refresh their data after each change instead.
 
@@ -207,3 +209,32 @@ Results from the verification run for this update:
 - `vitest run`: 20 files and 63 tests passed (13 server files with 46 tests, and 7 browser files with 17 tests).
 - `vite build`: passes with Developer Mode enabled.
 - Playwright: 22 end-to-end tests passed, with no fallback loaded.
+
+### 10.3 Verified results (2026-12-03)
+
+Final verification on Windows 11 with Node.js v22.19.0, against the `homebase-dev` project with both migrations applied.
+
+Automated checks:
+
+- `svelte-check`: 0 errors. One pre-existing Svelte warning in `AddTaskForm.svelte` (`state_referenced_locally`), which is intentional: the form copies its initial values once.
+- `prettier --check` and `eslint`: pass.
+- `vitest run`: 33 files and 150 tests passed (server and browser projects).
+- `vite build`: passes. On this machine the build occasionally fails with `EBUSY: unlink` under `.svelte-kit/output` while OneDrive is syncing the folder; rerunning the build passes.
+- Playwright, sample preview: 24 passed, 5 skipped (connected-only tests).
+- Playwright, connected (`HOMEBASE_E2E_CONNECTED=1`): 11 passed, 18 skipped (sample-only tests).
+- Production guard: a production build started without the Supabase variables answers HTTP 503 with a message naming them; with `HOMEBASE_SAMPLE_PREVIEW=1` it serves the sample preview.
+- Mobile layout (375 px): the household page has no horizontal page overflow; the invitation table scrolls inside its own wrapper.
+
+Live verification against `homebase-dev`, run once through the real Supabase data sources (`src/lib/data/supabase/`) with three throwaway confirmed accounts that were deleted afterwards:
+
+- Sign-in with the publishable key, profile row created by the sign-up trigger, display-name edit, sign-out, and a fresh sign-in that saw the same data.
+- Household create, edit (name and currency), switch (stored in the profile), and delete; the active household survives a new session.
+- Invitations: create, join with a valid code, rejection of a wrong code, of a used-up code (`max_uses` reached), and of a revoked code; admins see invitation history with `exhausted` and `revoked` statuses; members see none.
+- Permissions: a member cannot edit the household, create invitations, change roles, create or archive tasks; an outsider cannot read the household; the last admin cannot demote themselves; removing a member revokes their access.
+- Tasks: create, edit, assignment, a daily recurring task, completion with points awarded once, a second completion rejected (`ALREADY_COMPLETED`), reopen with the award reversed, completion again after reopening, archive hiding the task from the list while keeping it in history, and a completion attempt on an archived task rejected.
+- Points and leaderboard: the ledger is append-only (award, reversal, award), the leaderboard ranks from the same ledger, and the dashboard's member points, completed count, and chore toggle agree with the task list.
+- Signed-out access to the data sources is rejected by row-level security.
+
+Fixed during this verification: deleting a household succeeded in the database but the page reported "could not be found", because `delete_household` returns nothing and the data source treated an empty result as missing (`src/lib/data/supabase/household-source.ts`).
+
+Not verified in this run: registration with a new email address and the confirmation link, because Supabase's built-in email service is rate limited; this is scheduled for the next day. Sign-in through the application with an existing confirmed account was verified by hand before this run.
