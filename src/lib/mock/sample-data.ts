@@ -493,3 +493,68 @@ export const SAMPLE_INVITATIONS: Invitation[] = [
 		revokedOn: null
 	}
 ];
+
+/*
+ * Households beyond the active one, so the household settings page can show switching,
+ * joining, and the member (non-admin) view. Sam is an admin of Rivera House, a plain
+ * member of Oak Street Duplex, and not yet a member of Pinewood Cabin.
+ */
+
+export const SAMPLE_OAK_MEMBERS: Member[] = [
+	{ id: 'member-priya', displayName: 'Priya Natarajan', role: 'admin', avatarTone: 'mist' },
+	{ id: 'member-sam', displayName: 'Sam Rivera', role: 'member', avatarTone: 'sage' },
+	{ id: 'member-theo', displayName: 'Theo Lindqvist', role: 'member', avatarTone: 'apricot' }
+];
+
+export const SAMPLE_PINEWOOD_HOUSEHOLD: Household = {
+	id: 'household-pinewood',
+	name: 'Pinewood Cabin',
+	timeZone: 'America/Los_Angeles',
+	currencyCode: 'USD'
+};
+
+export const SAMPLE_PINEWOOD_MEMBERS: Member[] = [
+	{ id: 'member-noor', displayName: 'Noor Haddad', role: 'admin', avatarTone: 'stone' },
+	{ id: 'member-kai', displayName: 'Kai Okafor', role: 'member', avatarTone: 'mist' }
+];
+
+/** Every household the preview knows about, including ones the current user has not joined. */
+export const SAMPLE_ALL_HOUSEHOLDS: Household[] = [...SAMPLE_HOUSEHOLDS, SAMPLE_PINEWOOD_HOUSEHOLD];
+
+export const SAMPLE_MEMBERS_BY_HOUSEHOLD: Record<string, Member[]> = {
+	'household-rivera': SAMPLE_MEMBERS,
+	'household-oak': SAMPLE_OAK_MEMBERS,
+	'household-pinewood': SAMPLE_PINEWOOD_MEMBERS
+};
+
+/**
+ * Mock-only plaintext codes for the sample invitations. The real server stores only a keyed
+ * hash and shows a code once, so nothing like this table exists in the finished app.
+ */
+export const SAMPLE_INVITATION_CODES: Record<string, string> = {
+	'invitation-1': 'RVRA-7MNT-XW9R-HV3D',
+	'invitation-2': 'RVRA-2KQ4-BCDF-GHJK',
+	'invitation-3': 'RVRA-LMNP-QRST-UVWX',
+	'invitation-4': 'RVRA-YZ23-4567-89AB',
+	'invitation-pinewood': 'CABN-2345-PNWD-6789'
+};
+
+/** An active code for a household Sam has not joined. Shown on the join form as a hint. */
+export const SAMPLE_JOIN_CODE = SAMPLE_INVITATION_CODES['invitation-pinewood'];
+
+export const SAMPLE_PINEWOOD_INVITATION: Invitation = {
+	id: 'invitation-pinewood',
+	createdOn: '2026-11-19',
+	expiresOn: '2026-12-10',
+	maxUses: 5,
+	useCount: 1,
+	revokedOn: null
+};
+
+export const SAMPLE_INVITATION_HOUSEHOLDS: Record<string, string> = {
+	'invitation-1': 'household-rivera',
+	'invitation-2': 'household-rivera',
+	'invitation-3': 'household-rivera',
+	'invitation-4': 'household-rivera',
+	'invitation-pinewood': 'household-pinewood'
+};

@@ -22,9 +22,11 @@ export function createMockDashboardSource(): DashboardSource {
 				return Promise.reject(new Error('HomeBase could not reach the household data service.'));
 			}
 
-			const { today, household, members } = mockState;
-			const tasks = query.preview === 'empty' ? [] : mockState.tasks;
-			const transactions = query.preview === 'empty' ? [] : mockState.transactions;
+			const { today } = mockState;
+			const household = mockState.householdById(query.householdId) ?? mockState.household;
+			const members = mockState.membersOf(household.id);
+			const tasks = query.preview === 'empty' ? [] : mockState.tasksOf(household.id);
+			const transactions = query.preview === 'empty' ? [] : mockState.transactionsOf(household.id);
 			const upcoming = upcomingChores(tasks, today);
 
 			return Promise.resolve({

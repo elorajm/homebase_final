@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import Menu from '@lucide/svelte/icons/menu';
 	import type { CurrentUser, Household } from '#lib/domain/types';
@@ -15,18 +14,32 @@
 		households: Household[];
 		initialHouseholdId: string;
 		dataNote: string;
+		/** Tells the data layer which household was chosen. Without it, only the shell changes. */
+		onSelectHousehold?: (householdId: string) => void;
 		/** Present only when a real session exists. See ProfileMenu. */
 		onSignOut?: () => void;
 		children: Snippet;
 	}
 
-	let { currentUser, households, initialHouseholdId, dataNote, onSignOut, children }: Props =
-		$props();
+	let {
+		currentUser,
+		households,
+		initialHouseholdId,
+		dataNote,
+		onSelectHousehold,
+		onSignOut,
+		children
+	}: Props = $props();
 
-	// The switcher changes only what the shell displays. Pages keep showing the sample household.
-	let activeHouseholdId = $state<string>(untrack(() => initialHouseholdId));
+	// Follows the loaded household, and updates at once when a household is chosen here.
+	let activeHouseholdId = $derived(initialHouseholdId);
 	let mobileOpen = $state(false);
 	const currentPath = $derived(page.url.pathname);
+
+	function selectHousehold(householdId: string) {
+		activeHouseholdId = householdId;
+		onSelectHousehold?.(householdId);
+	}
 </script>
 
 <a
@@ -39,7 +52,7 @@
 <Sidebar
 	{households}
 	{activeHouseholdId}
-	onSelect={(id: string) => (activeHouseholdId = id)}
+	onSelect={selectHousehold}
 	note={dataNote}
 	{currentPath}
 />
@@ -49,7 +62,7 @@
 	onClose={() => (mobileOpen = false)}
 	{households}
 	{activeHouseholdId}
-	onSelect={(id: string) => (activeHouseholdId = id)}
+	onSelect={selectHousehold}
 	note={dataNote}
 	{currentPath}
 />
