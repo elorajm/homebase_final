@@ -59,3 +59,50 @@ export function shiftMonth(
 	const index = year * 12 + (month - 1) + delta;
 	return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
+
+/** True for a well-formed `YYYY-MM-DD` string that names a real calendar date. */
+export function isIsoDate(value: string): value is IsoDate {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const parsed = parseIsoDate(value);
+	return !Number.isNaN(parsed.getTime()) && toIsoDate(parsed) === value;
+}
+
+/** The Sunday that starts the week containing `value`. */
+export function startOfWeek(value: IsoDate): IsoDate {
+	return addDays(value, -parseIsoDate(value).getUTCDay());
+}
+
+/** The seven dates of the week containing `value`, Sunday first. */
+export function weekOf(value: IsoDate): IsoDate[] {
+	const start = startOfWeek(value);
+	return Array.from({ length: 7 }, (_, offset) => addDays(start, offset));
+}
+
+/** The first and last dates shown by `buildMonthGrid`, including the padding days. */
+export function monthGridRange(year: number, month: number): { from: IsoDate; to: IsoDate } {
+	const weeks = buildMonthGrid(year, month);
+	const first = weeks[0]?.[0]?.date ?? toIsoDate(new Date(Date.UTC(year, month - 1, 1)));
+	const lastWeek = weeks[weeks.length - 1];
+	const last = lastWeek?.[lastWeek.length - 1]?.date ?? first;
+	return { from: first, to: last };
+}
+
+export type CalendarView = 'month' | 'week' | 'day';
+
+/** Moves a date by one step of the view: a month, a week, or a day. */
+export function shiftDate(value: IsoDate, view: CalendarView, delta: number): IsoDate {
+	if (view === 'day') return addDays(value, delta);
+	if (view === 'week') return addDays(value, 7 * delta);
+	const next = shiftMonth(Number(value.slice(0, 4)), Number(value.slice(5, 7)), delta);
+	const day = Number(value.slice(8, 10));
+	const lastDay = new Date(Date.UTC(next.year, next.month, 0)).getUTCDate();
+	return `${next.year}-${String(next.month).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+}
+
+/**
+ * The date range a view needs loaded: the month grid around the date (with its padding days),
+ * which always contains the week and the day views too.
+ */
+export function visibleRange(value: IsoDate): { from: IsoDate; to: IsoDate } {
+	return monthGridRange(Number(value.slice(0, 4)), Number(value.slice(5, 7)));
+}

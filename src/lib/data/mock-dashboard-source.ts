@@ -1,3 +1,4 @@
+import { upcomingEvents } from '#lib/domain/calendar';
 import { TaskError } from '#lib/domain/tasks';
 import { mockState } from '#lib/mock/state';
 import { createMockTaskSource } from './mock-task-source';
@@ -12,6 +13,7 @@ import {
 
 const UPCOMING_LIMIT = 5;
 const ACTIVITY_LIMIT = 6;
+const EVENT_LIMIT = 4;
 
 /**
  * Builds the dashboard from the shared mock state. A GraphQL source would replace the
@@ -39,6 +41,10 @@ export function createMockDashboardSource(): DashboardSource {
 				todaysChores: choresForToday(tasks, today),
 				upcomingChores: upcoming.slice(0, UPCOMING_LIMIT),
 				upcomingRemaining: Math.max(0, upcoming.length - UPCOMING_LIMIT),
+				upcomingEvents:
+					query.preview === 'empty' || household.id !== mockState.activeHouseholdId
+						? []
+						: upcomingEvents(mockState.events, today, EVENT_LIMIT),
 				recentActivity: recentActivity(transactions, members, ACTIVITY_LIMIT)
 			});
 		},

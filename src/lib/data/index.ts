@@ -1,13 +1,16 @@
 import type { HomeBaseSupabaseClient } from '#lib/supabase/database';
+import type { CalendarSource } from './calendar';
 import type { DashboardSource } from './dashboard';
 import type { HouseholdSource } from './household';
 import type { LeaderboardSource } from './leaderboard';
+import { createMockCalendarSource } from './mock-calendar-source';
 import { createMockDashboardSource } from './mock-dashboard-source';
 import { createMockHouseholdSource } from './mock-household-source';
 import { createMockLeaderboardSource } from './mock-leaderboard-source';
 import { createMockProfileSource } from './mock-profile-source';
 import { createMockTaskSource } from './mock-task-source';
 import type { ProfileSource } from './profile';
+import { createSupabaseCalendarSource } from './supabase/calendar-source';
 import { createSupabaseDashboardSource } from './supabase/dashboard-source';
 import { createSupabaseHouseholdSource } from './supabase/household-source';
 import { createSupabaseLeaderboardSource } from './supabase/leaderboard-source';
@@ -22,6 +25,7 @@ export interface Sources {
 	task: TaskSource;
 	leaderboard: LeaderboardSource;
 	profile: ProfileSource;
+	calendar: CalendarSource;
 }
 
 /** Sources backed by the Supabase project. Used whenever the app is configured. */
@@ -31,7 +35,8 @@ export function createSupabaseSources(client: HomeBaseSupabaseClient): Sources {
 		household: createSupabaseHouseholdSource(client),
 		task: createSupabaseTaskSource(client),
 		leaderboard: createSupabaseLeaderboardSource(client),
-		profile: createSupabaseProfileSource(client)
+		profile: createSupabaseProfileSource(client),
+		calendar: createSupabaseCalendarSource(client)
 	};
 }
 
@@ -46,7 +51,8 @@ export function createMockSources(): Sources {
 		household: createMockHouseholdSource(),
 		task: createMockTaskSource(),
 		leaderboard: createMockLeaderboardSource(),
-		profile: createMockProfileSource()
+		profile: createMockProfileSource(),
+		calendar: createMockCalendarSource()
 	};
 }
 
@@ -64,3 +70,6 @@ export const HOUSEHOLD_DEPENDENCY = 'app:household';
 
 /** The `invalidate` key for the task list. Completions also change the dashboard and leaderboard. */
 export const TASKS_DEPENDENCY = 'app:tasks';
+
+/** The `invalidate` key for the calendar. Real-time changes and saves rerun its load. */
+export const CALENDAR_DEPENDENCY = 'app:calendar';

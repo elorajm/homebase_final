@@ -2,7 +2,7 @@
 
 This guide gets a new developer from a fresh clone to a running copy of the application. It covers only what the repository supports today. Steps that depend on Vercel or GitHub Actions are marked **planned**.
 
-> **Current state:** accounts, households, invitations, tasks, points, the leaderboard, the dashboard, and profiles run on the `homebase-dev` Supabase project. Both migrations are applied there, and the flows were verified end to end on 2026-12-03 (section 10.3). Grocery lists, the calendar, and expenses are still interface previews on sample data. In development the app runs on the sample preview when the two Supabase variables are empty; a production build refuses to serve in that case (section 7).
+> **Current state:** accounts, households, invitations, tasks, points, the leaderboard, the dashboard, and profiles run on the `homebase-dev` Supabase project. Both migrations are applied there, and the flows were verified end to end on 2026-12-03 (section 10.3). Grocery lists and expenses are still interface previews on sample data. In development the app runs on the sample preview when the two Supabase variables are empty; a production build refuses to serve in that case (section 7).
 
 ## 1. Prerequisites
 
@@ -150,19 +150,19 @@ The steps use Supabase's free tier. Dashboard labels can change, so search the d
 6. **Configure the authentication URLs.** Under **Authentication**, then **URL Configuration**, set the Site URL to `http://localhost:5173`. Add `http://localhost:5173/auth/confirm` to the redirect URLs. Add the production URL later.
 7. **Update the email templates.** Under **Authentication**, then **Email Templates**, make the confirmation and recovery links point at the app. Each link should go to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup` for confirmation, or `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery` for password reset. Recovery links open the new-password page by default, so they need no `next` parameter. The app verifies the token on the server, so the link must carry the token hash and not a session token. The default Supabase templates use a different link format and will not work with this app.
 8. **Keep email confirmation enabled**, under **Authentication**, then **Sign In / Providers**, then **Email**. The app expects a confirmation step after registration.
-9. **Restore the project if it is paused, then apply the migrations.** Free-tier projects pause after a week without traffic, and a paused project does not resolve in DNS. In the Supabase dashboard open the `homebase-dev` project and choose **Restore project**; wait until the status is **Active**. Then run `npx supabase db push --remote --dry-run` to see what would be applied, and `npx supabase db push --remote` to apply it. The installed CLI targets the local Docker stack unless `--remote` is given. The CLI is already linked (`supabase/.temp/`, git-ignored); if a fresh checkout asks, run `npx supabase link` first. `npx supabase migration list --remote` should list `20261120120000` and `20261203120000` in both columns, which is the state of `homebase-dev` today. After a new migration, regenerate the client types with `npx supabase gen types typescript --linked --schema public > src/lib/supabase/database.ts` and re-add the aliases at the end of that file, or run the generator against the local cluster as described in step 11.
+9. **Restore the project if it is paused, then apply the migrations.** Free-tier projects pause after a week without traffic, and a paused project does not resolve in DNS. In the Supabase dashboard open the `homebase-dev` project and choose **Restore project**; wait until the status is **Active**. Then run `npx supabase db push --remote --dry-run` to see what would be applied, and `npx supabase db push --remote` to apply it. The installed CLI targets the local Docker stack unless `--remote` is given. The CLI is already linked (`supabase/.temp/`, git-ignored); if a fresh checkout asks, run `npx supabase link` first. `npx supabase migration list --remote` should list `20261120120000`, `20261203120000`, and `20261204120000` in both columns, which is the state of `homebase-dev` today. After a new migration, regenerate the client types with `npx supabase gen types typescript --linked --schema public > src/lib/supabase/database.ts` and re-add the aliases at the end of that file, or run the generator against the local cluster as described in step 11.
 10. **Test sign-up and sign-in.** Run `npm run dev`, open `/register`, and create a test account with an address you control. Confirm the email, then sign in at `/login`. Expected result: the confirmation email arrives, the link opens the app signed in, and the dashboard loads. Sign-in with an existing confirmed account was verified through the application on 2026-12-03. Supabase's built-in email service allows only a few messages per hour, so new-account confirmation tests must be spaced out or use a custom SMTP provider.
 
 The automated end-to-end tests run in two modes. `npx playwright test` runs the sample preview, whatever `.env` contains. `HOMEBASE_E2E_CONNECTED=1 npx playwright test` uses the Supabase values in `.env`, and its checks cover redirects and validation only. Neither mode signs in, registers, or sends email.
 
-Local database checks, which do not touch any project, need PostgreSQL 15 or later on this machine. Run `PG_BIN="<folder with initdb, pg_ctl, and psql>" bash supabase/tests/local/run-local-checks.sh`. It creates a throwaway cluster, applies every migration in order, runs the foundation and points tests, and deletes the cluster. The same cluster technique works for `npx supabase gen types typescript --db-url postgresql://postgres@127.0.0.1:<port>/<db> --schema public` without Docker. Do not run the test file against a hosted project. It creates users in the `auth` schema.
+Local database checks, which do not touch any project, need PostgreSQL 15 or later on this machine. Run `PG_BIN="<folder with initdb, pg_ctl, and psql>" bash supabase/tests/local/run-local-checks.sh`. It creates a throwaway cluster, applies every migration in order, runs the foundation, points, and calendar tests, and deletes the cluster. The same cluster technique works for `npx supabase gen types typescript --db-url postgresql://postgres@127.0.0.1:<port>/<db> --schema public` without Docker. Do not run the test file against a hosted project. It creates users in the `auth` schema.
 
 Known gaps at this stage:
 
 - Without a Supabase configuration, the `(app)` pages run the sample preview on in-memory data in development only. With one, every signed-in page requires a verified session and reads and writes the database as that user; there is no fallback to sample data, and a production build without configuration refuses to serve (section 7).
-- Grocery lists, the calendar, and expenses are interface previews on sample data in every mode. Their forms change the screen only.
+- Grocery lists and expenses are interface previews on sample data in every mode. Their forms change the screen only.
 - Invitation codes are generated and hashed inside the database (`create_invitation`, SHA-256 of the normalized code). The keyed HMAC with a server-only secret described in docs/database.md section 9 is not in place yet; adding it means hashing in a server route and rotating existing codes.
-- Real-time subscriptions are not implemented. Pages refresh their data after each change instead.
+- Real-time subscriptions cover the calendar and the dashboard. Other pages refresh their data after each change instead.
 
 ## 9. Code conventions
 
@@ -238,3 +238,26 @@ Live verification against `homebase-dev`, run once through the real Supabase dat
 Fixed during this verification: deleting a household succeeded in the database but the page reported "could not be found", because `delete_household` returns nothing and the data source treated an empty result as missing (`src/lib/data/supabase/household-source.ts`).
 
 Not verified in this run: registration with a new email address and the confirmation link, because Supabase's built-in email service is rate limited; this is scheduled for the next day. Sign-in through the application with an existing confirmed account was verified by hand before this run.
+
+### 10.4 Verified results (2026-12-04, calendar)
+
+Calendar and scheduling work, verified against `homebase-dev` after migration `20261204120000_calendar_events.sql` was applied (remote history lists all three migrations).
+
+Automated checks:
+
+- `svelte-check`: 0 errors. The same pre-existing `state_referenced_locally` warning in `AddTaskForm.svelte`.
+- `prettier --check` and `eslint`: pass.
+- `vitest run`: 35 files and 168 tests passed, including new specs for date navigation (`dates.spec.ts`), event validation, midnight handling, chore expansion and edit permissions (`calendar.spec.ts`), the mock calendar source (`data/calendar.spec.ts`), and the real-time helper (`supabase/realtime.spec.ts`).
+- Local SQL checks (`run-local-checks.sh`): foundation, points, and the new `calendar.test.sql` pass. The calendar suite covers Denver summer and winter offsets, midnight crossing, all-day events, member versus admin permissions, non-member isolation, recurring expansion, archived exclusion, the completion flag, and the range limit.
+- Playwright, sample preview: `navigation.e2e.ts` and the new `calendar.e2e.ts` (today highlighted, month, week, and day navigation through the URL, agenda for the selected day, adding an event, validation) pass: 17 tests.
+- `vite build`: passes.
+
+Live verification against `homebase-dev`, run once through the real data sources with two household sessions and one outsider (throwaway accounts, deleted afterwards):
+
+- A timed event saved at 15:00 in a Denver household reads back as 15:00; an all-day event has no clock times; a 23:00 to 01:00 event stays on its start day and reports that it ends the next day.
+- A daily chore created today appears on each of the next days in the calendar range, and its occurrence shows as done after completion.
+- The dashboard lists the same upcoming events.
+- A member cannot edit or delete the admin's event; the creator and the admin can; an outsider sees no events through the function or the table and cannot create one.
+- Real-time: session B's subscription received session A's inserts, the completion, and the deletes without any refresh. The first attempt missed a ten-second window because the first write raced the subscription handshake; the pages tolerate this because their initial load already contains current data.
+
+Not covered: real-time delivery to the task list, leaderboard, and household pages (they refetch after the person's own changes), and changing a household's time zone after events exist (stored local dates stay where they were; see ADR 006).

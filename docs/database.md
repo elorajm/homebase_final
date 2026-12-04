@@ -1,6 +1,6 @@
 # HomeBase Database Design
 
-> **Status: implemented.** Two migrations in `supabase/migrations/` (`20261120120000_initial_foundation.sql` for profiles, households, and memberships; `20261203120000_tasks_points_invitations.sql` for invitations, tasks, completions, the point ledger, and their functions) are applied to the `homebase-dev` project. The generated client types live in `src/lib/supabase/database.ts`. Where this document and a migration differ, the migration is the source of truth; the known difference is the invitation hash (section 9), which is SHA-256 inside the database rather than a keyed HMAC.
+> **Status: implemented.** Three migrations in `supabase/migrations/` (`20261120120000_initial_foundation.sql` for profiles, households, and memberships; `20261203120000_tasks_points_invitations.sql` for invitations, tasks, completions, the point ledger, and their functions; `20261204120000_calendar_events.sql` for calendar events, their time zone functions, chore occurrence expansion, and the real-time publication) are applied to the `homebase-dev` project. The generated client types live in `src/lib/supabase/database.ts`. Where this document and a migration differ, the migration is the source of truth; the known difference is the invitation hash (section 9), which is SHA-256 inside the database rather than a keyed HMAC.
 
 ## 1. Conventions
 
@@ -322,19 +322,25 @@ An append-only ledger. Every point change is a row. A member's total is the sum 
 
 ### 4.10 `calendar_events`
 
-Task deadlines are not stored here. They are read from `tasks` and included when the calendar is requested (see [api.md](api.md)).
+Implemented in `20261204120000_calendar_events.sql` ([ADR 006](adrs/006-calendar-and-realtime.md)). Chores are not stored here; `task_occurrences()` derives them from `tasks` and `task_completions` when the calendar is loaded (section 8.4).
 
-| Column         | Type          | Null | Default             | Constraints                                           |
-| -------------- | ------------- | ---- | ------------------- | ----------------------------------------------------- |
-| `id`           | `uuid`        | No   | `gen_random_uuid()` | Primary key                                           |
-| `household_id` | `uuid`        | No   | none                | Foreign key to `households(id)` `ON DELETE CASCADE`.  |
-| `title`        | `text`        | No   | none                | `CHECK (char_length(btrim(title)) BETWEEN 1 AND 120)` |
-| `description`  | `text`        | Yes  | none                | `CHECK (char_length(description) <= 2000)`            |
-| `starts_at`    | `timestamptz` | No   | none                |                                                       |
-| `ends_at`      | `timestamptz` | No   | none                | `CHECK (ends_at > starts_at)`                         |
-| `created_by`   | `uuid`        | Yes  | none                | Foreign key to `profiles(id)` `ON DELETE SET NULL`.   |
-| `created_at`   | `timestamptz` | No   | `now()`             |                                                       |
-| `updated_at`   | `timestamptz` | No   | `now()`             | Maintained by trigger.                                |
+| Column         | Type          | Null | Default             | Constraints                                                                                                               |
+| -------------- | ------------- | ---- | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | `uuid`        | No   | `gen_random_uuid()` | Primary key                                                                                                               |
+| `household_id` | `uuid`        | No   | none                | Foreign key to `households(id)` `ON DELETE CASCADE`.                                                                      |
+| `title`        | `text`        | No   | none                | `CHECK (char_length(btrim(title)) BETWEEN 1 AND 120)`                                                                     |
+| `description`  | `text`        | Yes  | none                | `CHECK (char_length(description) <= 2000)`                                                                                |
+| `location`     | `text`        | Yes  | none                | `CHECK (char_length(location) <= 120)`                                                                                    |
+| `event_date`   | `date`        | No   | none                | The calendar day in the household's time zone. A timed event that runs past local midnight keeps the day it began.        |
+| `all_day`      | `boolean`     | No   | `false`             | All-day events span local midnight to the next local midnight and have no clock times.                                    |
+| `starts_at`    | `timestamptz` | No   | none                | Absolute instant, computed by `save_calendar_event` from the local date and time.                                         |
+| `ends_at`      | `timestamptz` | No   | none                | `CHECK (ends_at > starts_at)`. An end time at or before the start time means the next day.                                |
+| `assignee_id`  | `uuid`        | Yes  | none                | Optional member the event is for. `FOREIGN KEY (household_id, assignee_id)` to `household_members`, `ON DELETE SET NULL`. |
+| `created_by`   | `uuid`        | Yes  | none                | Foreign key to `profiles(id)` `ON DELETE SET NULL`. Only the creator or an admin can change or delete the event.          |
+| `created_at`   | `timestamptz` | No   | `now()`             |                                                                                                                           |
+| `updated_at`   | `timestamptz` | No   | `now()`             | Maintained by trigger.                                                                                                    |
+
+The table uses `REPLICA IDENTITY FULL` so real-time `DELETE` payloads carry `household_id` and pass the subscriber's policy check. Clients never write the instants directly; the column grants exist so `save_calendar_event`, which runs with the caller's rights, can.
 
 ### 4.11 `expenses`
 
@@ -370,7 +376,8 @@ Amounts are stored as integer cents. Each household uses one currency, stored in
 | `point_transactions_household_user_idx`       | `point_transactions` | `(household_id, user_id)`                                                    | Leaderboard aggregation                      |
 | `grocery_lists_household_idx`                 | `grocery_lists`      | `(household_id)`                                                             | List queries                                 |
 | `grocery_items_list_purchased_idx`            | `grocery_items`      | `(grocery_list_id, is_purchased)`                                            | Item queries and purchased filter            |
-| `calendar_events_household_start_idx`         | `calendar_events`    | `(household_id, starts_at)`                                                  | Calendar range queries                       |
+| `calendar_events_household_date_idx`          | `calendar_events`    | `(household_id, event_date)`                                                 | Calendar range queries by local day          |
+| `calendar_events_household_start_idx`         | `calendar_events`    | `(household_id, starts_at)`                                                  | Ordering within a day                        |
 | `expenses_household_spent_idx`                | `expenses`           | `(household_id, spent_on)`                                                   | Date range and monthly summary queries       |
 
 Unique constraints on composite keys, such as `tasks (id, household_id)`, exist only to support composite foreign keys.
@@ -389,7 +396,11 @@ All functions live in the `public` schema. Functions marked `SECURITY DEFINER` s
 | `reopen_task_occurrence(p_household_id uuid, p_task_id uuid, p_occurrence_date date)`   | `SECURITY DEFINER`           | `json`                                 | Reopens a completion and writes its reversal atomically (section 7).                                   |
 | `household_leaderboard(p_household_id uuid, p_from date, p_to date)`                    | `SECURITY INVOKER`, `STABLE` | `table(user_id, display_name, points)` | Sums the ledger for current members. `p_from` and `p_to` may be null for all time.                     |
 
-`household_leaderboard` runs as the caller, so RLS on `point_transactions` still applies. It returns no rows for a household the caller does not belong to.
+| `save_calendar_event(p_household_id uuid, p_title text, p_date date, p_all_day boolean, p_start_time time, p_end_time time, p_description text, p_location text, p_assignee_id uuid, p_event_id uuid)` | `SECURITY INVOKER` | `uuid` | Inserts (or, with `p_event_id`, updates) an event, converting the household's local date and times to instants with its `time_zone`. An end time at or before the start time ends the next day. RLS decides who may write. |
+| `calendar_events_in_range(p_household_id uuid, p_from date, p_to date)` | `SECURITY INVOKER`, `STABLE` | `table(id, household_id, title, description, location, event_date, all_day, start_time, end_time, ends_next_day, assignee_id, created_by)` | Events whose `event_date` is in the range, with `HH:MM` clock times in the household's time zone. All-day events sort first on their day. |
+| `task_occurrences(p_household_id uuid, p_from date, p_to date)` | `SECURITY INVOKER`, `STABLE` | `table(task_id, title, occurrence_date, completed, assignee_id, points_value, recurrence)` | Every occurrence of every open task in the range (at most 120 days), expanded with the schedule rules in section 8 and marked done from `task_completions`. |
+
+`household_leaderboard`, `save_calendar_event`, `calendar_events_in_range`, and `task_occurrences` run as the caller, so RLS still applies. They return no rows, or raise `NOT_FOUND`, for a household the caller does not belong to.
 
 ## 7. Atomic point transactions
 
@@ -477,6 +488,10 @@ A completion is allowed for any scheduled occurrence whose date is no later than
 
 Reopening is allowed for any active completion, because it only reverses points that were recorded.
 
+### 8.4 Occurrences on the calendar
+
+`task_occurrences(p_household_id, p_from, p_to)` applies the rules above to every open task and returns one row per occurrence date inside the range, with `completed` read from the active completion for that date. Past occurrences that were never completed appear as open, which is how the calendar shows a missed chore. The calendar page loads the padded month grid around the selected date, and the dashboard loads the next few weeks.
+
 ## 9. Invitation storage and redemption
 
 - The API generates a 16-character code from a 32-character alphabet (80 bits of entropy), formatted as four groups of four characters.
@@ -504,7 +519,7 @@ RLS is enabled on every table in the `public` schema. A table with RLS enabled a
 | `point_transactions` | Member                                    | None (functions only)                                | None (trigger rejects)                       | None (trigger rejects)                           |
 | `grocery_lists`      | Member                                    | Member, with `created_by = auth.uid()`               | Member                                       | Member                                           |
 | `grocery_items`      | Member                                    | Member                                               | Member                                       | Member                                           |
-| `calendar_events`    | Member                                    | Member, with `created_by = auth.uid()`               | Creator or admin                             | Creator or admin                                 |
+| `calendar_events`    | Member                                    | Member, with `created_by = auth.uid()`               | Creator or admin (implemented)               | Creator or admin (implemented)                   |
 | `expenses`           | Member                                    | Member, with `created_by = auth.uid()`               | Creator or admin                             | Creator or admin                                 |
 
 Notes:
@@ -524,11 +539,19 @@ Notes:
 | `protect_last_admin`     | `household_members`      | `BEFORE UPDATE OR DELETE` | Rejects a change that would leave a household with no admin. Raises a custom error mapped to `LAST_ADMIN_REQUIRED`. |
 | `forbid_ledger_mutation` | `point_transactions`     | `BEFORE UPDATE OR DELETE` | Rejects every update and delete, so the ledger is append-only.                                                      |
 
-## 12. Migrations and verification (planned)
+## 12. Migrations and verification
 
-- Schema changes are made only through migration files in `supabase/migrations/`, applied in order with the Supabase CLI.
-- Local development uses `supabase start` to run a local Supabase stack. Seed data for development lives in `supabase/seed.sql` and contains no real credentials or personal information.
-- Database tests will verify, at minimum:
+Applied to `homebase-dev`, in order:
+
+| Migration                                     | Contents                                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `20261120120000_initial_foundation.sql`       | Profiles, households, memberships, helper functions, `create_household`, last-admin guard, RLS               |
+| `20261203120000_tasks_points_invitations.sql` | Invitations, tasks, completions, point ledger, schedule functions, `task_cards`, completion functions, RLS   |
+| `20261204120000_calendar_events.sql`          | Calendar events, `save_calendar_event`, `calendar_events_in_range`, `task_occurrences`, realtime publication |
+
+- Schema changes are made only through migration files in `supabase/migrations/`, applied in order with `npx supabase db push --remote` (setup.md section 8). An applied migration is never edited; a correction is a new migration.
+- `supabase/tests/local/run-local-checks.sh` applies every migration and runs `foundation.test.sql`, `points.test.sql`, and `calendar.test.sql` on a throwaway local PostgreSQL cluster. The calendar tests cover time zone conversion (summer and winter offsets), midnight crossing, all-day events, member and admin permissions, non-member isolation, recurring occurrence expansion, and the completion flag.
+- The database tests verify, at minimum:
   - a non-member cannot read any household table;
   - a member of household A cannot read or write household B;
   - a second active completion for the same occurrence is rejected;

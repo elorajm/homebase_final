@@ -1,4 +1,11 @@
-import type { AvatarTone, Household, IsoDate, Member, Task } from '#lib/domain/types';
+import type {
+	AvatarTone,
+	CalendarEvent,
+	Household,
+	IsoDate,
+	Member,
+	Task
+} from '#lib/domain/types';
 
 /**
  * The dashboard's data contract. Pages and components depend only on these types and
@@ -46,6 +53,8 @@ export interface DashboardData {
 	upcomingChores: Task[];
 	/** How many open chores due after today were left out of `upcomingChores`. */
 	upcomingRemaining: number;
+	/** The next calendar events from today onwards, soonest first, limited to a handful. */
+	upcomingEvents: CalendarEvent[];
 	recentActivity: ActivityItem[];
 }
 

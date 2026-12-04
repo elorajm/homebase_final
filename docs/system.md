@@ -19,13 +19,13 @@ The table shows the current state of each component. The frontend is built and u
 | Component         | Responsibility                                                                    | Technology                           | Status                                                                                                                                           |
 | ----------------- | --------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Browser UI        | Pages, forms, dashboard, and navigation                                           | Svelte 5, Tailwind CSS, Lucide icons | Implemented; reads and writes through `src/lib/data/` sources                                                                                    |
-| Real-time client  | Subscriptions to shared tables                                                    | Supabase JS client                   | Planned                                                                                                                                          |
+| Real-time client  | Subscriptions to shared tables                                                    | Supabase JS client                   | Implemented for calendar and dashboard                                                                                                           |
 | SvelteKit server  | Session handling, page `load` functions, JSON API routes, validation, role checks | SvelteKit 3, TypeScript              | Hooks, session verification, typed data sources, and page loads are implemented. No JSON API routes; writes use PostgREST and database functions |
 | Hosting           | Runs the SvelteKit server as Vercel functions                                     | Vercel, `@sveltejs/adapter-vercel`   | Adapter installed and building; not deployed                                                                                                     |
 | Supabase Auth     | Account creation, login, sessions, and JWT issuance                               | Supabase Auth                        | Implemented: `src/lib/auth/supabase-provider.ts`, with the placeholder used only when no configuration is present                                |
 | PostgreSQL        | System of record, constraints, and business functions                             | Supabase PostgreSQL                  | Implemented in `supabase/migrations/` (two migrations)                                                                                           |
 | RLS policies      | Row-level access rules for every exposed table                                    | PostgreSQL policies                  | Implemented and checked by `supabase/tests/local/`                                                                                               |
-| Supabase Realtime | Broadcasts row changes that the subscriber is allowed to read                     | Supabase Realtime (Postgres Changes) | Planned                                                                                                                                          |
+| Supabase Realtime | Broadcasts row changes that the subscriber is allowed to read                     | Supabase Realtime (Postgres Changes) | Implemented                                                                                                                                      |
 
 ### 2.1 Frontend route structure
 
@@ -64,7 +64,8 @@ With Supabase configured, `src/hooks.server.ts` builds a Supabase client from th
 - The Supabase sources run as the signed-in user. Reads go through PostgREST under row-level security. Writes that must be atomic or privileged (creating a household, creating and redeeming invitations, completing and reopening an occurrence, deleting a household) call security definer functions, which check `auth.uid()` and membership themselves. Database errors are mapped to typed `HouseholdError` and `TaskError` values in `src/lib/data/supabase/errors.ts`; raw SQL text never reaches the page.
 - Household management covers details, membership and roles, invitations, joining, switching, leaving, and deletion. The active household is stored in the profile, so switching in the sidebar changes every page and survives a new session. The page shows the admin and member views, the last-admin guard, and the typed-name confirmation for deletion.
 - Tasks, completions, and the leaderboard share one ledger. `complete_task_occurrence` records one active completion per occurrence and one award per completion; `reopen_task_occurrence` writes one reversal per award. Repeating a completion cannot award points twice. Admins manage tasks; members can mark only the tasks assigned to them; recurring occurrences can be completed only on their date in the household's time zone. The dashboard's chore toggles go through the same functions, and the leaderboard reads the same ledger, so statistics stay in step. After each change the page invalidates its load, so the dashboard, task list, leaderboard, and shell refetch together.
-- Grocery lists, the calendar, and expenses still read typed sample data in `src/lib/mock/`. Their forms change only the screen they are on and say so.
+- The calendar reads through the same seam (`CalendarSource`). Events are stored in `calendar_events`; the database converts the household's local dates and times to instants and back (`save_calendar_event`, `calendar_events_in_range`), so a member's browser time zone never moves an event. Chores appear on their dates through `task_occurrences`, which expands recurring schedules with the same rules as the task list. Any member adds events; only the creator or an admin edits or deletes one. The selected date and view (month, week, day) live in the URL. See [ADR 006](adrs/006-calendar-and-realtime.md).
+- Grocery lists and expenses still read typed sample data in `src/lib/mock/`. Their forms change only the screen they are on and say so.
 
 ## 3. Architecture diagram
 
@@ -152,12 +153,14 @@ The completion row and the award row are written in one transaction. If either w
 
 ### 4.4 Real-time updates
 
-1. After login, the client subscribes to the tables it displays, filtered by `household_id`. The filter is a convenience. RLS is what enforces access.
-2. When a row changes, Realtime checks it against the subscriber's RLS policies before sending it.
-3. The client updates the matching part of the UI in place.
-4. By default, `DELETE` events include only the primary key, so the client refetches the affected list instead of relying on the deleted row's contents.
+Implemented for the calendar and the dashboard (`src/lib/supabase/realtime.ts`, [ADR 006](adrs/006-calendar-and-realtime.md)).
 
-Tables published for real-time updates are `tasks`, `task_completions`, `point_transactions`, `grocery_lists`, `grocery_items`, and `calendar_events`.
+1. A signed-in page calls `subscribeToHousehold(client, householdId, tables, onChange)`, which opens one Realtime channel with a `postgres_changes` listener per table, filtered by `household_id`. The filter is a convenience. RLS is what enforces access: Realtime checks each change against the subscriber's SELECT policies before sending it.
+2. When a change arrives, the page waits a short debounce (changes come in bursts, such as a completion plus its point award) and reruns its SvelteKit load through `invalidate`. Refetching, rather than patching rows in place, keeps derived values (chore occurrences, local times, points, statistics) consistent.
+3. `DELETE` payloads carry only the replica identity, so `calendar_events` uses `REPLICA IDENTITY FULL`; the page refetches anyway.
+4. The channel's status is reported to the page, which shows a note when live updates are unavailable so the person knows to refresh.
+
+Tables published for real-time updates are `calendar_events`, `tasks`, `task_completions`, and `point_transactions`. The calendar subscribes to the first three; the dashboard to all four.
 
 ### 4.5 Invitation redemption
 
@@ -233,9 +236,9 @@ Implementation rules:
 
 ## 8. Known limitations
 
-- **Grocery lists, the calendar, and expenses are not persisted.** Those three pages read sample data in `src/lib/mock/`, and changes last only until the page is reloaded. Accounts, households, invitations, tasks, points, the leaderboard, and profiles are persisted in Supabase.
+- **Grocery lists and expenses are not persisted.** Those two pages read sample data in `src/lib/mock/`, and changes last only until the page is reloaded. Accounts, households, invitations, tasks, points, the leaderboard, profiles, and calendar events are persisted in Supabase.
 - **Email confirmation on new accounts is rate limited.** Supabase's built-in email service sends only a few messages per hour, so registration tests must be spaced out or use a custom SMTP provider.
-- **No real-time synchronization.** The interface does not receive updates from other users; pages refetch after their own changes.
+- **Real-time updates cover the calendar and the dashboard.** The task list, leaderboard, and household pages refetch after the person's own changes and on navigation, not on other members' changes.
 - **One Supabase project per environment.** Development, preview, and production each need their own project. Data is not shared between them.
 - **Invitation codes are hashed with SHA-256 inside the database**, not with the keyed HMAC described in [database.md](database.md#9-invitation-storage-and-redemption). Codes are 16 characters from a 32-symbol alphabet, expire, have a use limit, and can be revoked, so a database read alone does not yield usable codes, but a keyed hash remains the stronger design.
 - **Recurrence is intentionally simple.** Only daily, weekly, and monthly schedules are supported, without custom intervals. See [database.md](database.md#8-recurring-task-occurrences).

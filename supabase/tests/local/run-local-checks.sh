@@ -47,5 +47,6 @@ for migration in "$ROOT"/supabase/migrations/*.sql; do
 done
 run_sql "$ROOT/supabase/tests/local/foundation.test.sql"
 run_sql "$ROOT/supabase/tests/local/points.test.sql"
+run_sql "$ROOT/supabase/tests/local/calendar.test.sql"
 
 echo "Migration checks passed on a throwaway local cluster."

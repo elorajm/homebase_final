@@ -1,5 +1,10 @@
 import type { PointTransaction, Task } from '#lib/domain/types';
-import type { HomeBaseSupabaseClient, TaskCardRow } from '#lib/supabase/database';
+import type {
+	CalendarEventRangeRow,
+	HomeBaseSupabaseClient,
+	TaskCardRow
+} from '#lib/supabase/database';
+import { addDays } from '#lib/domain/dates';
 import type { DashboardData, DashboardQuery, DashboardSource } from '../dashboard';
 import {
 	choreStats,
@@ -9,11 +14,13 @@ import {
 	upcomingChores
 } from '../dashboard-selectors';
 import { household as unwrap } from './errors';
-import { toHousehold, toMember, toTask, toTransaction, todayIn } from './mappers';
+import { toEvent, toHousehold, toMember, toTask, toTransaction, todayIn } from './mappers';
 import { createSupabaseTaskSource } from './task-source';
 
 const UPCOMING_LIMIT = 5;
 const ACTIVITY_LIMIT = 6;
+const EVENT_LIMIT = 4;
+const EVENT_DAYS = 30;
 
 /** The dashboard against Supabase. Toggles go through the task source and its database rules. */
 export function createSupabaseDashboardSource(client: HomeBaseSupabaseClient): DashboardSource {
@@ -45,6 +52,13 @@ export function createSupabaseDashboardSource(client: HomeBaseSupabaseClient): D
 			const members = rows.map((row) => toMember(row.user_id, row.role, byId.get(row.user_id)));
 
 			const today = todayIn(household.timeZone);
+			const eventRows = unwrap(
+				await client.rpc('calendar_events_in_range', {
+					p_household_id: query.householdId,
+					p_from: today,
+					p_to: addDays(today, EVENT_DAYS)
+				})
+			) as CalendarEventRangeRow[];
 			const active: Task[] = (unwrap(cards) as TaskCardRow[])
 				.map((card) => toTask(card, household.timeZone))
 				.filter((item) => !item.archivedOn);
@@ -61,6 +75,7 @@ export function createSupabaseDashboardSource(client: HomeBaseSupabaseClient): D
 				todaysChores: choresForToday(active, today),
 				upcomingChores: upcoming.slice(0, UPCOMING_LIMIT),
 				upcomingRemaining: Math.max(0, upcoming.length - UPCOMING_LIMIT),
+				upcomingEvents: eventRows.slice(0, EVENT_LIMIT).map(toEvent),
 				// The ledger is newest first; the selector keeps that order for same-day rows.
 				recentActivity: recentActivity([...transactions].reverse(), members, ACTIVITY_LIMIT)
 			};

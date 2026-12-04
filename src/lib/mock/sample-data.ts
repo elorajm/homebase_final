@@ -339,6 +339,7 @@ export const SAMPLE_EVENTS: CalendarEvent[] = [
 		startTime: '16:00',
 		endTime: '16:30',
 		location: 'Riley’s school library',
+		assigneeId: null,
 		description: 'Bring the reading log.'
 	},
 	{
@@ -348,6 +349,7 @@ export const SAMPLE_EVENTS: CalendarEvent[] = [
 		startTime: '17:30',
 		endTime: '19:00',
 		location: 'Riverside Park fields',
+		assigneeId: null,
 		description: 'Bring water and shin guards.'
 	},
 	{
@@ -357,6 +359,7 @@ export const SAMPLE_EVENTS: CalendarEvent[] = [
 		startTime: '18:00',
 		endTime: '20:30',
 		location: 'Grandma Lou’s house',
+		assigneeId: null,
 		description: 'Bring a side dish. Dessert is covered.'
 	},
 	{
@@ -366,6 +369,7 @@ export const SAMPLE_EVENTS: CalendarEvent[] = [
 		startTime: '15:00',
 		endTime: '15:45',
 		location: 'Maple Dental, Suite 200',
+		assigneeId: null,
 		description: ''
 	},
 	{
@@ -375,6 +379,7 @@ export const SAMPLE_EVENTS: CalendarEvent[] = [
 		startTime: null,
 		endTime: null,
 		location: '',
+		assigneeId: null,
 		description: 'Decide who hosts and split the grocery list.'
 	}
 ];

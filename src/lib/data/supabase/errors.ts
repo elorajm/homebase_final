@@ -1,3 +1,4 @@
+import { CalendarError } from '#lib/domain/calendar';
 import { HouseholdError, type HouseholdErrorCode } from '#lib/domain/household';
 import { TaskError, type TaskErrorCode } from '#lib/domain/tasks';
 
@@ -111,6 +112,28 @@ export function household<T>(response: Response<T>): NonNullable<T> {
 	if (response.data === null || response.data === undefined) {
 		throw new HouseholdError('NOT_FOUND');
 	}
+	return response.data;
+}
+
+export function toCalendarError(error: DatabaseErrorLike): CalendarError {
+	const signal = signalFrom(error);
+	switch (signal) {
+		case 'UNAUTHENTICATED':
+			return new CalendarError('FORBIDDEN', SESSION_ENDED);
+		case 'FORBIDDEN':
+		case 'NOT_FOUND':
+		case 'VALIDATION_FAILED':
+			return new CalendarError(signal);
+		default:
+			console.error('Supabase request failed', error.code, error.message, error.details);
+			return new CalendarError('VALIDATION_FAILED', GENERIC);
+	}
+}
+
+/** Returns the data of a calendar request, or throws the mapped `CalendarError`. */
+export function calendar<T>(response: Response<T>): NonNullable<T> {
+	if (response.error) throw toCalendarError(response.error);
+	if (response.data === null || response.data === undefined) throw new CalendarError('NOT_FOUND');
 	return response.data;
 }
 

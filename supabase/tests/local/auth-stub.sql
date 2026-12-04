@@ -36,3 +36,8 @@ $$;
 -- revokes them explicitly, and the tests check that the revokes hold.
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
+
+-- Supabase lets every API role call auth.uid(), which the calendar functions (security invoker)
+-- and the RLS policies use.
+grant usage on schema auth to anon, authenticated;
+grant execute on function auth.uid() to anon, authenticated;

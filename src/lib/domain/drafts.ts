@@ -2,7 +2,7 @@ import type { CalendarEvent, Expense, GroceryCategory, Household, Task } from '.
 
 /** Values a form collects before the app assigns an id. */
 export type TaskDraft = Omit<Task, 'id' | 'completed'>;
-export type EventDraft = Omit<CalendarEvent, 'id'>;
+export type EventDraft = Omit<CalendarEvent, 'id' | 'createdBy' | 'endsNextDay'>;
 export type ExpenseDraft = Omit<Expense, 'id'>;
 export type HouseholdDraft = Omit<Household, 'id'>;
 

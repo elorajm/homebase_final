@@ -5,6 +5,7 @@
 	import ActivityFeed from '#lib/components/dashboard/ActivityFeed.svelte';
 	import ChoreList from '#lib/components/dashboard/ChoreList.svelte';
 	import ChoreStats from '#lib/components/dashboard/ChoreStats.svelte';
+	import EventList from '#lib/components/dashboard/EventList.svelte';
 	import DashboardNav from '#lib/components/dashboard/DashboardNav.svelte';
 	import HouseholdOverview from '#lib/components/dashboard/HouseholdOverview.svelte';
 	import WelcomeBanner from '#lib/components/dashboard/WelcomeBanner.svelte';
@@ -14,6 +15,7 @@
 	import { DASHBOARD_DEPENDENCY } from '#lib/data';
 	import NoHousehold from '#lib/components/shell/NoHousehold.svelte';
 	import { SAMPLE_TODAY } from '#lib/mock/sample-data';
+	import { subscribeToHousehold } from '#lib/supabase/realtime';
 
 	let { data }: PageProps = $props();
 
@@ -32,6 +34,20 @@
 		return overdue > 0
 			? `${open} ${chores} attention today, including ${overdue} overdue.`
 			: `${open} ${chores} attention today.`;
+	});
+
+	// Other members' chores, points, and events arrive through Realtime and rerun the load.
+	$effect(() => {
+		const client = data.supabase;
+		const householdId = data.householdId;
+		if (!client || !householdId) return;
+		const subscription = subscribeToHousehold(
+			client,
+			householdId,
+			['calendar_events', 'tasks', 'task_completions', 'point_transactions'],
+			() => void invalidate(DASHBOARD_DEPENDENCY)
+		);
+		return () => subscription.unsubscribe();
 	});
 
 	async function toggleChore(taskId: string) {
@@ -140,7 +156,14 @@
 			class="xl:order-3 xl:col-span-2"
 		/>
 
-		<ActivityFeed items={dashboard.recentActivity} today={dashboard.today} class="xl:order-4" />
+		<EventList
+			events={dashboard.upcomingEvents}
+			members={dashboard.members}
+			today={dashboard.today}
+			class="xl:order-4"
+		/>
+
+		<ActivityFeed items={dashboard.recentActivity} today={dashboard.today} class="xl:order-5" />
 	</div>
 
 	<DashboardNav />

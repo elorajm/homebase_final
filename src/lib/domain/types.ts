@@ -76,13 +76,20 @@ export interface GroceryItem {
 export interface CalendarEvent {
 	id: string;
 	title: string;
+	/** The calendar day in the household's time zone. An event that runs past midnight keeps its start day. */
 	date: IsoDate;
 	/** `HH:MM` in 24-hour time, or `null` for an all-day event. */
 	startTime: string | null;
 	/** `HH:MM` in 24-hour time, or `null` for an all-day event. */
 	endTime: string | null;
+	/** True when `endTime` falls on the day after `date`. */
+	endsNextDay?: boolean;
 	location: string;
 	description: string;
+	/** Optional household member the event is for. */
+	assigneeId: string | null;
+	/** Who created the event. Only the creator or an admin can change or delete it. */
+	createdBy?: string | null;
 }
 
 export interface Expense {
@@ -122,4 +129,18 @@ export interface LeaderboardEntry {
 	displayName: string;
 	avatarTone: AvatarTone;
 	points: number;
+}
+
+/**
+ * One occurrence of a chore on the calendar. Recurring tasks produce one entry per date in
+ * the requested range, so the same `taskId` can appear on several days.
+ */
+export interface ScheduledChore {
+	taskId: string;
+	title: string;
+	date: IsoDate;
+	completed: boolean;
+	assigneeId: string | null;
+	pointsValue: number;
+	recurrence: TaskRecurrence;
 }

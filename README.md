@@ -4,23 +4,23 @@ HomeBase is a household management web application. Household members share chor
 
 HomeBase is the final project for WDD 430, developed by a two-person team.
 
-> **Project status: accounts, households, tasks, points, and the leaderboard run on Supabase.** Sign-in, registration with email confirmation, households with roles and invitation codes, tasks with recurring schedules, automatic points, and the leaderboard are implemented against the `homebase-dev` Supabase project and verified end to end (docs/setup.md, section 10.3). Grocery lists, the calendar, and expenses are still interface previews on sample data, and real-time updates are not implemented.
+> **Project status: accounts, households, tasks, points, the leaderboard, and the calendar run on Supabase.** Sign-in, registration with email confirmation, households with roles and invitation codes, tasks with recurring schedules, automatic points, and the leaderboard are implemented against the `homebase-dev` Supabase project and verified end to end (docs/setup.md, section 10.3). Grocery lists and expenses are still interface previews on sample data. The calendar and dashboard receive other members' changes live.
 
 ## Features
 
-| Area        | Capability                                                                                                | Status                                        |
-| ----------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Accounts    | Registration with email confirmation, login, logout, password reset, and profile editing on Supabase Auth | Implemented                                   |
-| Households  | Shared households with administrator and member roles, editing, switching, and deletion                   | Implemented                                   |
-| Invitations | Expiring, use-limited, revocable invitation codes, stored only as hashes                                  | Implemented                                   |
-| Tasks       | Shared chores with assignment, due dates, priorities, recurring schedules, point values, and archiving    | Implemented                                   |
-| Points      | Automatic points for valid completions, awarded once per occurrence and reversed when reopened            | Implemented                                   |
-| Leaderboard | A ranking for each household, derived from the append-only point ledger                                   | Implemented                                   |
-| Dashboard   | Responsive interface with loading, empty, success, and error states, refreshed after every change         | Implemented                                   |
-| Groceries   | Shared grocery lists with items and purchased status                                                      | Interface preview on sample data              |
-| Calendar    | Shared household events alongside task deadlines                                                          | Interface preview on sample data              |
-| Expenses    | Categorized household expenses with monthly summaries                                                     | Interface preview on sample data              |
-| Real-time   | Live updates for shared tasks, grocery lists, and leaderboards                                            | Not implemented; pages refetch after a change |
+| Area        | Capability                                                                                                | Status                           |
+| ----------- | --------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Accounts    | Registration with email confirmation, login, logout, password reset, and profile editing on Supabase Auth | Implemented                      |
+| Households  | Shared households with administrator and member roles, editing, switching, and deletion                   | Implemented                      |
+| Invitations | Expiring, use-limited, revocable invitation codes, stored only as hashes                                  | Implemented                      |
+| Tasks       | Shared chores with assignment, due dates, priorities, recurring schedules, point values, and archiving    | Implemented                      |
+| Points      | Automatic points for valid completions, awarded once per occurrence and reversed when reopened            | Implemented                      |
+| Leaderboard | A ranking for each household, derived from the append-only point ledger                                   | Implemented                      |
+| Dashboard   | Responsive interface with loading, empty, success, and error states, refreshed after every change         | Implemented                      |
+| Groceries   | Shared grocery lists with items and purchased status                                                      | Interface preview on sample data |
+| Calendar    | Shared household events alongside task deadlines                                                          | Interface preview on sample data |
+| Expenses    | Categorized household expenses with monthly summaries                                                     | Interface preview on sample data |
+| Real-time   | Live updates for the calendar and the dashboard                                                           | Implemented (Supabase Realtime)  |
 
 ## Current status
 

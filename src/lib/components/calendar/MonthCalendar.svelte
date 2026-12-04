@@ -3,13 +3,14 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { buildMonthGrid } from '#lib/domain/dates';
 	import { formatDate, formatMonthTitle } from '#lib/domain/format';
-	import type { CalendarEvent, IsoDate, Task } from '#lib/domain/types';
+	import type { CalendarEvent, IsoDate, ScheduledChore } from '#lib/domain/types';
 
 	interface Props {
 		year: number;
 		month: number;
 		events: CalendarEvent[];
-		deadlines: Task[];
+		/** Chore occurrences in the visible range, one per date for recurring chores. */
+		chores: ScheduledChore[];
 		today: IsoDate;
 		selectedDate: IsoDate;
 		onSelect: (date: IsoDate) => void;
@@ -17,7 +18,7 @@
 		onNext: () => void;
 	}
 
-	let { year, month, events, deadlines, today, selectedDate, onSelect, onPrevious, onNext }: Props =
+	let { year, month, events, chores, today, selectedDate, onSelect, onPrevious, onNext }: Props =
 		$props();
 
 	const WEEKDAYS = [
@@ -33,11 +34,11 @@
 	const weeks = $derived(buildMonthGrid(year, month));
 	const title = $derived(formatMonthTitle(year, month));
 
-	function describe(date: IsoDate, eventCount: number, deadlineCount: number): string {
+	function describe(date: IsoDate, eventCount: number, choreCount: number): string {
 		const parts = [formatDate(date, 'long')];
+		if (date === today) parts.push('today');
 		if (eventCount > 0) parts.push(`${eventCount} ${eventCount === 1 ? 'event' : 'events'}`);
-		if (deadlineCount > 0)
-			parts.push(`${deadlineCount} task ${deadlineCount === 1 ? 'deadline' : 'deadlines'}`);
+		if (choreCount > 0) parts.push(`${choreCount} ${choreCount === 1 ? 'chore' : 'chores'}`);
 		return parts.join(', ');
 	}
 </script>
@@ -83,12 +84,13 @@
 				<tr>
 					{#each week as day (day.date)}
 						{@const eventCount = events.filter((event) => event.date === day.date).length}
-						{@const deadlineCount = deadlines.filter((task) => task.dueDate === day.date).length}
+						{@const choreCount = chores.filter((chore) => chore.date === day.date).length}
 						<td class="p-0 align-top">
 							<button
 								type="button"
 								aria-pressed={selectedDate === day.date}
-								aria-label={describe(day.date, eventCount, deadlineCount)}
+								aria-label={describe(day.date, eventCount, choreCount)}
+								aria-current={day.date === today ? 'date' : undefined}
 								onclick={() => onSelect(day.date)}
 								class="flex h-16 w-full flex-col items-start gap-1 rounded-xl p-1.5 text-left transition-colors sm:h-20 {day.inMonth
 									? 'bg-white text-stone-900 hover:bg-sage-50'
@@ -108,7 +110,7 @@
 									{#each [...Array(Math.min(eventCount, 3)).keys()] as dot (dot)}
 										<span class="h-1.5 w-1.5 rounded-full bg-mist-600"></span>
 									{/each}
-									{#each [...Array(Math.min(deadlineCount, 3)).keys()] as dot (dot)}
+									{#each [...Array(Math.min(choreCount, 3)).keys()] as dot (dot)}
 										<span class="h-1.5 w-1.5 rounded-full bg-apricot-500"></span>
 									{/each}
 								</span>
@@ -125,7 +127,7 @@
 			<span class="h-2 w-2 rounded-full bg-mist-600" aria-hidden="true"></span>Household event
 		</span>
 		<span class="inline-flex items-center gap-1.5">
-			<span class="h-2 w-2 rounded-full bg-apricot-500" aria-hidden="true"></span>Task deadline
+			<span class="h-2 w-2 rounded-full bg-apricot-500" aria-hidden="true"></span>Chore due
 		</span>
 	</p>
 </div>

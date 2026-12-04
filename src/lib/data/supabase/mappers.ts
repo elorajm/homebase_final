@@ -1,19 +1,23 @@
 import type { HouseholdDraft } from '#lib/domain/drafts';
 import type {
 	AvatarTone,
+	CalendarEvent,
 	Household,
 	Invitation,
 	IsoDate,
 	Member,
 	PointTransaction,
+	ScheduledChore,
 	Task
 } from '#lib/domain/types';
 import type {
+	CalendarEventRangeRow,
 	HouseholdRow,
 	InvitationRow,
 	PointLedgerRow,
 	ProfileRow,
-	TaskCardRow
+	TaskCardRow,
+	TaskOccurrenceRow
 } from '#lib/supabase/database';
 
 /** Row-to-domain mappers shared by the Supabase sources. */
@@ -110,5 +114,32 @@ export function toInvitation(row: InvitationListRow, timeZone: string): Invitati
 		maxUses: row.max_uses,
 		useCount: row.use_count,
 		revokedOn: row.revoked_at ? toIsoDateIn(row.revoked_at, timeZone) : null
+	};
+}
+
+export function toEvent(row: CalendarEventRangeRow): CalendarEvent {
+	return {
+		id: row.id,
+		title: row.title,
+		date: row.event_date,
+		startTime: row.all_day ? null : row.start_time,
+		endTime: row.all_day ? null : row.end_time,
+		endsNextDay: row.ends_next_day,
+		location: row.location ?? '',
+		description: row.description ?? '',
+		assigneeId: row.assignee_id,
+		createdBy: row.created_by
+	};
+}
+
+export function toChore(row: TaskOccurrenceRow): ScheduledChore {
+	return {
+		taskId: row.task_id,
+		title: row.title,
+		date: row.occurrence_date,
+		completed: row.completed,
+		assigneeId: row.assignee_id,
+		pointsValue: row.points_value,
+		recurrence: row.recurrence
 	};
 }
