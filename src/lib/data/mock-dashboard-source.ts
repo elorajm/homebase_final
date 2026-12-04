@@ -1,4 +1,6 @@
-import { mockState, toggleMockTask } from '#lib/mock/state';
+import { TaskError } from '#lib/domain/tasks';
+import { mockState } from '#lib/mock/state';
+import { createMockTaskSource } from './mock-task-source';
 import type { DashboardData, DashboardQuery, DashboardSource } from './dashboard';
 import {
 	choreStats,
@@ -41,9 +43,15 @@ export function createMockDashboardSource(): DashboardSource {
 			});
 		},
 
-		toggleTask(_householdId, taskId, actingMemberId) {
-			toggleMockTask(taskId, actingMemberId);
-			return Promise.resolve();
+		/** Routes through the task source, so the same permission and duplicate-award rules apply. */
+		toggleTask(householdId, taskId, actingMemberId) {
+			const found = mockState.taskById(taskId);
+			if (!found) return Promise.reject(new TaskError('NOT_FOUND'));
+			const tasks = createMockTaskSource();
+			const change = found.task.completed
+				? tasks.reopenTask(householdId, taskId, actingMemberId)
+				: tasks.completeTask(householdId, taskId, actingMemberId);
+			return change.then(() => undefined);
 		}
 	};
 }

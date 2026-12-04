@@ -4,6 +4,7 @@
 	import Avatar from '#lib/components/ui/Avatar.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import ErrorState from '#lib/components/ui/ErrorState.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import RankCard from '#lib/components/leaderboard/RankCard.svelte';
 	import { formatDate } from '#lib/domain/format';
@@ -28,7 +29,9 @@
 	breadcrumbs={[{ label: 'Home', href: '/(app)/dashboard' }, { label: 'Leaderboard' }]}
 />
 
-{#if leader}
+{#if data.loadError}
+	<ErrorState title="The leaderboard could not be loaded" description={data.loadError} />
+{:else if leader}
 	<section
 		aria-labelledby="leader-heading"
 		class="mb-8 flex flex-col gap-4 rounded-2xl border border-apricot-200 bg-apricot-50 p-6 sm:flex-row sm:items-center"

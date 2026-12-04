@@ -7,11 +7,14 @@ import type {
 	IsoDate,
 	Member,
 	PointTransaction,
-	Task
+	Task,
+	TaskCompletion
 } from '#lib/domain/types';
+import { TaskError } from '#lib/domain/tasks';
 import {
 	SAMPLE_ACTIVE_HOUSEHOLD_ID,
 	SAMPLE_ALL_HOUSEHOLDS,
+	SAMPLE_COMPLETIONS,
 	SAMPLE_CURRENT_USER,
 	SAMPLE_EVENTS,
 	SAMPLE_INVITATIONS,
@@ -60,10 +63,11 @@ export class MockHouseholdState {
 	households: Household[] = [];
 	membersByHousehold: Record<string, Member[]> = {};
 	invitations: MockInvitation[] = [];
-	/** Chores, events, and the point ledger belong to the sample household only. */
-	tasks: Task[] = [];
+	tasksByHousehold: Record<string, Task[]> = {};
+	transactionsByHousehold: Record<string, PointTransaction[]> = {};
+	completions: TaskCompletion[] = [];
+	/** Calendar events belong to the sample household only. */
 	events: CalendarEvent[] = [];
-	transactions: PointTransaction[] = [];
 
 	constructor() {
 		this.reset();
@@ -90,9 +94,16 @@ export class MockHouseholdState {
 			householdId: SAMPLE_INVITATION_HOUSEHOLDS[invitation.id] ?? SAMPLE_ACTIVE_HOUSEHOLD_ID,
 			code: SAMPLE_INVITATION_CODES[invitation.id] ?? ''
 		}));
-		this.tasks = SAMPLE_TASKS.map((task) => ({ ...task }));
+		this.tasksByHousehold = {
+			[SAMPLE_ACTIVE_HOUSEHOLD_ID]: SAMPLE_TASKS.map((task) => ({ ...task, archivedOn: null }))
+		};
+		this.transactionsByHousehold = {
+			[SAMPLE_ACTIVE_HOUSEHOLD_ID]: SAMPLE_POINT_TRANSACTIONS.map((transaction) => ({
+				...transaction
+			}))
+		};
+		this.completions = SAMPLE_COMPLETIONS.map((completion) => ({ ...completion }));
 		this.events = SAMPLE_EVENTS.map((event) => ({ ...event }));
-		this.transactions = SAMPLE_POINT_TRANSACTIONS.map((transaction) => ({ ...transaction }));
 		nextPreviewId = 1;
 	}
 
@@ -106,6 +117,16 @@ export class MockHouseholdState {
 	/** Members of the active household. */
 	get members(): Member[] {
 		return this.membersOf(this.activeHouseholdId);
+	}
+
+	/** Every task of the sample household, including archived ones. */
+	get tasks(): Task[] {
+		return this.allTasksOf(SAMPLE_ACTIVE_HOUSEHOLD_ID);
+	}
+
+	/** The sample household's point ledger. */
+	get transactions(): PointTransaction[] {
+		return this.transactionsOf(SAMPLE_ACTIVE_HOUSEHOLD_ID);
 	}
 
 	householdById(householdId: string): Household | undefined {
@@ -128,16 +149,39 @@ export class MockHouseholdState {
 		});
 	}
 
+	/** Tasks that are not archived, which is what lists and statistics show. */
 	tasksOf(householdId: string): Task[] {
-		return householdId === SAMPLE_ACTIVE_HOUSEHOLD_ID ? this.tasks : [];
+		return this.allTasksOf(householdId).filter((task) => !task.archivedOn);
+	}
+
+	allTasksOf(householdId: string): Task[] {
+		return (this.tasksByHousehold[householdId] ??= []);
+	}
+
+	taskById(taskId: string): { task: Task; householdId: string } | undefined {
+		for (const [householdId, tasks] of Object.entries(this.tasksByHousehold)) {
+			const task = tasks.find((candidate) => candidate.id === taskId);
+			if (task) return { task, householdId };
+		}
+		return undefined;
 	}
 
 	transactionsOf(householdId: string): PointTransaction[] {
-		return householdId === SAMPLE_ACTIVE_HOUSEHOLD_ID ? this.transactions : [];
+		return (this.transactionsByHousehold[householdId] ??= []);
 	}
 
 	invitationsOf(householdId: string): MockInvitation[] {
 		return this.invitations.filter((invitation) => invitation.householdId === householdId);
+	}
+
+	/** The completion that currently counts for an occurrence, if any. */
+	activeCompletion(taskId: string, occurrenceDate: IsoDate): TaskCompletion | undefined {
+		return this.completions.find(
+			(completion) =>
+				completion.taskId === taskId &&
+				completion.occurrenceDate === occurrenceDate &&
+				completion.reopenedOn === null
+		);
 	}
 
 	/** Produces ids for records created during the preview. */
@@ -155,20 +199,95 @@ export function resetMockState(): void {
 	mockState.reset();
 }
 
-/**
- * Flips a chore between open and done and records the matching point award or reversal,
- * mirroring the atomic completion rule in docs/database.md.
- */
-export function toggleMockTask(taskId: string, actingMemberId: string): void {
-	const task = mockState.tasks.find((candidate) => candidate.id === taskId);
-	if (!task) throw new Error(`Chore ${taskId} was not found.`);
+function requireTask(taskId: string): { task: Task; householdId: string } {
+	const found = mockState.taskById(taskId);
+	if (!found) throw new TaskError('NOT_FOUND');
+	return found;
+}
 
-	task.completed = !task.completed;
-	mockState.transactions.push({
+/**
+ * Marks the task's current occurrence done and awards its points to the assignee, following
+ * the atomic completion rule in docs/database.md section 7. Only one active completion may
+ * exist per occurrence, and a completion produces at most one award, so repeating the call
+ * cannot award points twice. Returns the points awarded (0 for unassigned or zero-point tasks).
+ */
+export function completeMockTask(taskId: string, actingMemberId: string): number {
+	const { task, householdId } = requireTask(taskId);
+	if (task.archivedOn) throw new TaskError('TASK_ARCHIVED');
+	const occurrenceDate = task.dueDate;
+	if (occurrenceDate > mockState.today) throw new TaskError('OCCURRENCE_IN_FUTURE');
+	if (mockState.activeCompletion(taskId, occurrenceDate)) {
+		throw new TaskError('ALREADY_COMPLETED');
+	}
+
+	const completion: TaskCompletion = {
+		id: mockState.nextId('completion'),
+		taskId,
+		occurrenceDate,
+		completedById: actingMemberId,
+		completedOn: mockState.today,
+		reopenedOn: null,
+		reopenedById: null
+	};
+	mockState.completions.push(completion);
+	task.completed = true;
+
+	if (!task.assigneeId || task.pointsValue <= 0) return 0;
+	const ledger = mockState.transactionsOf(householdId);
+	const alreadyAwarded = ledger.some(
+		(entry) => entry.completionId === completion.id && !entry.reversesTransactionId
+	);
+	if (alreadyAwarded) return 0;
+	ledger.push({
 		id: mockState.nextId('pt'),
-		memberId: task.assigneeId ?? actingMemberId,
-		points: task.completed ? task.pointsValue : -task.pointsValue,
-		taskTitle: task.completed ? task.title : `${task.title} (reopened)`,
-		occurredOn: mockState.today
+		memberId: task.assigneeId,
+		points: task.pointsValue,
+		taskTitle: task.title,
+		occurredOn: mockState.today,
+		completionId: completion.id
 	});
+	return task.pointsValue;
+}
+
+/**
+ * Reopens the task's current occurrence and reverses the award it produced, once. Returns the
+ * points reversed. Completing the task again later creates a new completion and a new award.
+ */
+export function reopenMockTask(taskId: string, actingMemberId: string): number {
+	const { task, householdId } = requireTask(taskId);
+	if (task.archivedOn) throw new TaskError('TASK_ARCHIVED');
+	const completion = mockState.activeCompletion(taskId, task.dueDate);
+	if (!completion) {
+		// Keep the flag honest even if the sample data and the ledger disagree.
+		task.completed = false;
+		throw new TaskError('NOT_COMPLETED');
+	}
+
+	completion.reopenedOn = mockState.today;
+	completion.reopenedById = actingMemberId;
+	task.completed = false;
+
+	const ledger = mockState.transactionsOf(householdId);
+	const award = ledger.find(
+		(entry) => entry.completionId === completion.id && !entry.reversesTransactionId
+	);
+	if (!award) return 0;
+	if (ledger.some((entry) => entry.reversesTransactionId === award.id)) return 0;
+	ledger.push({
+		id: mockState.nextId('pt'),
+		memberId: award.memberId,
+		points: -award.points,
+		taskTitle: `${task.title} (reopened)`,
+		occurredOn: mockState.today,
+		completionId: completion.id,
+		reversesTransactionId: award.id
+	});
+	return award.points;
+}
+
+/** Flips a chore between open and done through the completion rules above. */
+export function toggleMockTask(taskId: string, actingMemberId: string): void {
+	const { task } = requireTask(taskId);
+	if (task.completed) reopenMockTask(taskId, actingMemberId);
+	else completeMockTask(taskId, actingMemberId);
 }

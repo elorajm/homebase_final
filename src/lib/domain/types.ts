@@ -47,6 +47,22 @@ export interface Task {
 	dueDate: IsoDate;
 	recurrence: TaskRecurrence;
 	completed: boolean;
+	/** Set when an admin archives the task. Archived tasks keep their history but leave the lists. */
+	archivedOn?: IsoDate | null;
+}
+
+/**
+ * One completion of one occurrence of a task. At most one completion per occurrence can be
+ * active (not reopened), which is what prevents duplicate point awards.
+ */
+export interface TaskCompletion {
+	id: string;
+	taskId: string;
+	occurrenceDate: IsoDate;
+	completedById: string;
+	completedOn: IsoDate;
+	reopenedOn: IsoDate | null;
+	reopenedById: string | null;
 }
 
 export interface GroceryItem {
@@ -94,6 +110,10 @@ export interface PointTransaction {
 	points: number;
 	taskTitle: string;
 	occurredOn: IsoDate;
+	/** The completion that produced this award or reversal. A completion earns at most one award. */
+	completionId?: string;
+	/** For reversals, the award being undone. */
+	reversesTransactionId?: string;
 }
 
 export interface LeaderboardEntry {

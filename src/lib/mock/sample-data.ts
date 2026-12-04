@@ -7,7 +7,8 @@ import type {
 	Invitation,
 	Member,
 	PointTransaction,
-	Task
+	Task,
+	TaskCompletion
 } from '#lib/domain/types';
 
 /**
@@ -183,14 +184,16 @@ export const SAMPLE_POINT_TRANSACTIONS: PointTransaction[] = [
 		memberId: 'member-alex',
 		points: 10,
 		taskTitle: 'Wash the car',
-		occurredOn: '2026-11-14'
+		occurredOn: '2026-11-14',
+		completionId: 'completion-car'
 	},
 	{
 		id: 'pt-02',
 		memberId: 'member-riley',
 		points: 5,
 		taskTitle: 'Vacuum living room',
-		occurredOn: '2026-11-20'
+		occurredOn: '2026-11-20',
+		completionId: 'completion-vacuum'
 	},
 	{
 		id: 'pt-03',
@@ -558,3 +561,25 @@ export const SAMPLE_INVITATION_HOUSEHOLDS: Record<string, string> = {
 	'invitation-4': 'household-rivera',
 	'invitation-pinewood': 'household-pinewood'
 };
+
+/** Completions behind the two finished sample tasks, so they can be reopened with a reversal. */
+export const SAMPLE_COMPLETIONS: TaskCompletion[] = [
+	{
+		id: 'completion-car',
+		taskId: 'task-car',
+		occurrenceDate: '2026-11-14',
+		completedById: 'member-alex',
+		completedOn: '2026-11-14',
+		reopenedOn: null,
+		reopenedById: null
+	},
+	{
+		id: 'completion-vacuum',
+		taskId: 'task-vacuum',
+		occurrenceDate: '2026-11-20',
+		completedById: 'member-riley',
+		completedOn: '2026-11-20',
+		reopenedOn: null,
+		reopenedById: null
+	}
+];

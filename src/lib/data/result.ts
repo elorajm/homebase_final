@@ -4,6 +4,17 @@
  */
 export type DataResult<T> = { status: 'ok'; data: T } | { status: 'error'; message: string };
 
+/** Runs a synchronous mock operation as a promise, so a thrown error becomes a rejection. */
+export function fromSync<T>(operation: () => T): Promise<T> {
+	return new Promise((resolve, reject) => {
+		try {
+			resolve(operation());
+		} catch (error) {
+			reject(error instanceof Error ? error : new Error(String(error)));
+		}
+	});
+}
+
 export async function toResult<T>(
 	promise: Promise<T>,
 	fallbackMessage = 'The data could not be loaded.'

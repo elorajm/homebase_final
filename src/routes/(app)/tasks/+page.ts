@@ -1,13 +1,19 @@
 import type { PageLoad } from './$types';
-import { SAMPLE_MEMBERS, SAMPLE_TASKS, SAMPLE_TODAY } from '#lib/mock/sample-data';
+import { TASKS_DEPENDENCY, taskSource } from '#lib/data';
+import { toResult } from '#lib/data/result';
 
-export const load: PageLoad = async ({ parent }) => {
-	const { currentUser } = await parent();
+/**
+ * Loads the active household's tasks through the task data source. After any change the page
+ * calls `invalidateAll`, because completions also change the dashboard and the leaderboard.
+ */
+export const load: PageLoad = async ({ parent, depends }) => {
+	depends(TASKS_DEPENDENCY);
+	const { currentUser, activeHouseholdId } = await parent();
 
-	return {
-		today: SAMPLE_TODAY,
-		currentUser,
-		members: SAMPLE_MEMBERS,
-		tasks: SAMPLE_TASKS
-	};
+	const list = await toResult(
+		taskSource.load({ householdId: activeHouseholdId, memberId: currentUser.id }),
+		'The task list could not be loaded.'
+	);
+
+	return { currentUser, list };
 };
