@@ -1,0 +1,6 @@
+# Keep LF in working copies on every platform, so Prettier (endOfLine: lf) passes on Windows clones.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
