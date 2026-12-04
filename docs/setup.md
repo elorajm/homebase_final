@@ -1,6 +1,6 @@
 # HomeBase Setup Guide
 
-This guide gets a new developer from a fresh clone to a running copy of the application. It covers only what the repository supports today. Steps that depend on Vercel or GitHub Actions are marked **planned**.
+This guide gets a new developer from a fresh clone to a running copy of the application. It covers only what the repository supports today. Steps that depend on GitHub Actions are marked **planned**; Render deployment is described in docs/deployment.md.
 
 > **Current state:** accounts, households, invitations, tasks, points, the leaderboard, the dashboard, and profiles run on the `homebase-dev` Supabase project. Both migrations are applied there, and the flows were verified end to end on 2026-12-03 (section 10.3). Grocery lists and expenses are still interface previews on sample data. In development the app runs on the sample preview when the two Supabase variables are empty; a production build refuses to serve in that case (section 7).
 
@@ -37,7 +37,7 @@ Replace `<your-repository-url>` with the address of the team's GitHub repository
 
 `npm install` also runs the `prepare` script, which runs `svelte-kit sync`. That script generates the `.svelte-kit/` directory, which the TypeScript configuration and `svelte-check` need.
 
-Do not commit `node_modules/`, `.svelte-kit/`, `.vercel/`, or `build/`. They are listed in `.gitignore`.
+Do not commit `node_modules/`, `.svelte-kit/`, or `build/`. They are listed in `.gitignore`.
 
 ## 3. Run the development server
 
@@ -53,19 +53,19 @@ Use `npm run dev -- --open` to open a browser tab automatically.
 
 These are the scripts defined in `package.json`:
 
-| Script        | Runs                                                         | Purpose                                                                                |
-| ------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `dev`         | `vite dev`                                                   | Development server with hot reload                                                     |
-| `build`       | `vite build`                                                 | Production build. Uses `@sveltejs/adapter-vercel`, so output goes to `.vercel/output`. |
-| `preview`     | `vite preview`                                               | Serves the last production build locally                                               |
-| `prepare`     | `svelte-kit sync \|\| echo ''`                               | Runs automatically after `npm install`                                                 |
-| `check`       | `svelte-kit sync && svelte-check --tsconfig ./tsconfig.json` | Type checks the Svelte and TypeScript code                                             |
-| `check:watch` | Same as `check`, with `--watch`                              | Type checks on every change                                                            |
-| `lint`        | `prettier --check . && eslint .`                             | Verifies formatting, then runs ESLint                                                  |
-| `format`      | `prettier --write .`                                         | Formats every file the Prettier configuration covers                                   |
-| `test:unit`   | `vitest`                                                     | Vitest in watch mode. Add `-- --run` for a single run.                                 |
-| `test:e2e`    | `playwright install && playwright test`                      | Installs browsers, builds the app, and runs `*.e2e.ts` tests                           |
-| `test`        | `npm run test:unit -- --run && npm run test:e2e`             | Runs the unit tests once, then the end-to-end tests                                    |
+| Script        | Runs                                                         | Purpose                                                                                                                |
+| ------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `dev`         | `vite dev`                                                   | Development server with hot reload                                                                                     |
+| `build`       | `vite build`                                                 | Production build. Uses `@sveltejs/adapter-node`, so a self-contained server goes to `build/`. Run it with `npm start`. |
+| `preview`     | `vite preview`                                               | Serves the last production build locally                                                                               |
+| `prepare`     | `svelte-kit sync \|\| echo ''`                               | Runs automatically after `npm install`                                                                                 |
+| `check`       | `svelte-kit sync && svelte-check --tsconfig ./tsconfig.json` | Type checks the Svelte and TypeScript code                                                                             |
+| `check:watch` | Same as `check`, with `--watch`                              | Type checks on every change                                                                                            |
+| `lint`        | `prettier --check . && eslint .`                             | Verifies formatting, then runs ESLint                                                                                  |
+| `format`      | `prettier --write .`                                         | Formats every file the Prettier configuration covers                                                                   |
+| `test:unit`   | `vitest`                                                     | Vitest in watch mode. Add `-- --run` for a single run.                                                                 |
+| `test:e2e`    | `playwright install && playwright test`                      | Installs browsers, builds the app, and runs `*.e2e.ts` tests                                                           |
+| `test`        | `npm run test:unit -- --run && npm run test:e2e`             | Runs the unit tests once, then the end-to-end tests                                                                    |
 
 `npm run format` changes files across the whole repository. Run `npm run lint` first to see what it would change.
 
@@ -82,12 +82,12 @@ npm run build
 
 Expected results on a correctly configured machine:
 
-| Command                      | Expected result                                                                                                                  |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`              | `svelte-check found 0 errors and 0 warnings`                                                                                     |
-| `npm run lint`               | Prettier reports all files formatted, and ESLint reports no errors.                                                              |
-| `npm run test:unit -- --run` | Both Vitest projects pass: `server` (Node.js) and `client` (Chromium, which requires `npx playwright install chromium`).         |
-| `npm run build`              | Completes and logs `Using @sveltejs/adapter-vercel`. On Windows without symlink permission it fails with `EPERM` (section 10.1). |
+| Command                      | Expected result                                                                                                                               |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`              | `svelte-check found 0 errors and 0 warnings`                                                                                                  |
+| `npm run lint`               | Prettier reports all files formatted, and ESLint reports no errors.                                                                           |
+| `npm run test:unit -- --run` | Both Vitest projects pass: `server` (Node.js) and `client` (Chromium, which requires `npx playwright install chromium`).                      |
+| `npm run build`              | Completes and logs `Using @sveltejs/adapter-node`. Then `PORT=10000 ORIGIN=http://localhost:10000 npm start` serves the build; open `/login`. |
 
 ## 6. Browser tests
 
@@ -125,10 +125,10 @@ Vitest has two projects, defined in `vite.config.ts`:
 Rules:
 
 - The variables are declared in `src/env.ts` and validated when the app starts. A malformed URL, or a secret key in the publishable-key slot, stops the app with a message that names the variable. The message never includes the value.
-- Both variables empty means the sample-data preview runs with the placeholder sign-in provider, but only in development. A production build (`npm run build`, Vercel) answers every request with HTTP 503 and a message naming the missing variables, unless `HOMEBASE_SAMPLE_PREVIEW=1` requests the preview on purpose. One variable set and the other empty is an invalid configuration, which is refused in every mode. Production can therefore never fall back to sample data silently (`src/hooks.server.ts`, [ADR 005](adrs/005-production-configuration-guard.md)).
+- Both variables empty means the sample-data preview runs with the placeholder sign-in provider, but only in development. A production build (`npm run build`, Render) answers every request with HTTP 503 and a message naming the missing variables, unless `HOMEBASE_SAMPLE_PREVIEW=1` requests the preview on purpose. One variable set and the other empty is an invalid configuration, which is refused in every mode. Production can therefore never fall back to sample data silently (`src/hooks.server.ts`, [ADR 005](adrs/005-production-configuration-guard.md)).
 - Copy `.env.example` to `.env.local` and fill in the values. Git ignores `.env.local`, and it ignores `.env` and `.env.*` except `.env.example` and `.env.test`.
 - Never put a secret key or a database password in a `PUBLIC_` variable, in `.env.example`, in documentation, or in a commit. The app never reads a secret key.
-- On Vercel, set the same two variables for each environment in the project settings. Use separate Supabase projects for preview and production.
+- On Render, set the same two variables plus `ORIGIN` (the service URL) on the Web Service (docs/deployment.md section 2.3). Never set `HOMEBASE_SAMPLE_PREVIEW` there.
 
 Generate a value that the app does not use yet, such as an invitation secret, without extra tools (Node.js only):
 
@@ -179,15 +179,15 @@ Known gaps at this stage:
 
 Recorded during verification on 2026-11-20, on Windows 11 with Node.js v22.19.0.
 
-| #   | Issue                                                                                                                                                       | Status                                                                                                                                                                    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `npm run build` fails on Windows with `EPERM: operation not permitted, symlink` when Developer Mode is off and the terminal is not elevated (section 10.1). | Open for other machines. Developer Mode was enabled on the verification machine, outside this project, and the build passes there. The project does not add a workaround. |
-| 2   | The client Vitest project and `npm run test:e2e` fail because Playwright's Chromium is not installed.                                                       | Install it with `npx playwright install chromium`. Every new machine needs this step.                                                                                     |
-| 3   | The starter spec `src/lib/vitest-examples/Welcome.svelte.spec.ts` did not await `render`, which failed `@typescript-eslint/no-floating-promises`.           | Resolved. `render` returns a Promise, so the spec now awaits it.                                                                                                          |
+| #   | Issue                                                                                                                                              | Status                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `npm run build` failed on Windows with `EPERM: operation not permitted, symlink` while the project used `@sveltejs/adapter-vercel` (section 10.1). | Resolved on 2026-12-04 by moving to `@sveltejs/adapter-node`, which creates no symlinks. Section 10.1 is kept for history. |
+| 2   | The client Vitest project and `npm run test:e2e` fail because Playwright's Chromium is not installed.                                              | Install it with `npx playwright install chromium`. Every new machine needs this step.                                      |
+| 3   | The starter spec `src/lib/vitest-examples/Welcome.svelte.spec.ts` did not await `render`, which failed `@typescript-eslint/no-floating-promises`.  | Resolved. `render` returns a Promise, so the spec now awaits it.                                                           |
 
-### 10.1 Windows symlink error during production build
+### 10.1 Windows symlink error during production build (historical)
 
-`@sveltejs/adapter-vercel` 7.0.5 creates a directory symlink for every route that is not prerendered. It calls `fs.symlinkSync` without a type argument (see `node_modules/@sveltejs/adapter-vercel/index.js`). Windows allows symlink creation only when Developer Mode is on or the process is elevated.
+This applied while the project used the Vercel adapter, which was replaced by `@sveltejs/adapter-node` on 2026-12-04 (ADR 007). `@sveltejs/adapter-vercel` 7.0.5 creates a directory symlink for every route that is not prerendered. It calls `fs.symlinkSync` without a type argument (see `node_modules/@sveltejs/adapter-vercel/index.js`). Windows allows symlink creation only when Developer Mode is on or the process is elevated.
 
 Developer Mode is on the verification machine. Its registry value (`AllowDevelopmentWithoutDevLicense`) is `1`, and it was off in an earlier session. The change was made outside this project, and the project does not depend on it.
 
@@ -195,7 +195,7 @@ Options for a Windows machine where the build fails:
 
 - **Turn on Developer Mode** (Settings, System, For developers). This is a system-wide setting, so the team should agree to it first.
 - **Run the build from an elevated terminal.** This needs no persistent setting change, but it must be repeated for every build.
-- **Build on Linux.** CI runners or WSL with Node.js 22.17 or later both work. Vercel builds on Linux servers, so the production deployment is not affected by this issue.
+- **Build on Linux.** CI runners or WSL with Node.js 22.17 or later both work. Render builds on Linux, so a deployment was never affected by this issue.
 
 The project does not contain a build workaround for this issue. A workaround that patches the adapter's file system calls would be fragile and would hide the cause. A local fallback that retried each failed directory symlink as a junction was tested during development and was not committed.
 
@@ -261,3 +261,12 @@ Live verification against `homebase-dev`, run once through the real data sources
 - Real-time: session B's subscription received session A's inserts, the completion, and the deletes without any refresh. The first attempt missed a ten-second window because the first write raced the subscription handshake; the pages tolerate this because their initial load already contains current data.
 
 Not covered: real-time delivery to the task list, leaderboard, and household pages (they refetch after the person's own changes), and changing a household's time zone after events exist (stored local dates stay where they were; see ADR 006).
+
+### 10.5 Verified results (2026-12-04, Render)
+
+After replacing the Vercel adapter with `@sveltejs/adapter-node` (ADR 007):
+
+- `svelte-check`: 0 errors. `prettier --check` and `eslint`: pass. `vite build`: passes on Windows without Developer Mode and writes `build/`.
+- Production server smoke test: `PORT=10000 HOST=0.0.0.0 ORIGIN=http://localhost:10000 node build` with the two Supabase variables set logged `Listening on http://0.0.0.0:10000`. `/login` answered 200; `/dashboard` and `/calendar` answered 303 to `/login?redirectTo=…`; `/` answered 307 to `/dashboard`; an unknown path answered 404 with the app's error page.
+- The same server without the Supabase variables answered 503 with the configuration message, so `HOMEBASE_SAMPLE_PREVIEW` is not needed and must stay unset on Render.
+- Nothing in the authentication, cookie, route guard, data, or Realtime code changed: SSR cookies are still written by `hooks.server.ts`, and the browser still talks to Supabase directly for data and Realtime.

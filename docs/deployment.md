@@ -1,71 +1,83 @@
 # HomeBase Deployment and Quality Plan
 
-> **Status: mostly planned.** This document describes how HomeBase will be deployed, tested, and checked for performance and accessibility. Only the items marked **implemented** exist in the repository today. No deployment has been created, and no performance or accessibility measurements have been taken.
+> **Status: ready to deploy on Render.** The application builds with `@sveltejs/adapter-node` and runs as a Render Node.js Web Service ([ADR 007](adrs/007-render-node-adapter.md)). Section 2 lists the exact service settings. No Render service has been created yet, and no performance or accessibility measurements have been taken; those items are marked **planned**.
 
 ## 1. Current state
 
-| Item                                                                                    | Status              | Notes                                                                                                                                                                                                                  |
-| --------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Application: route groups, shell, and every signed-in page                              | Implemented         | Dashboard, tasks, leaderboard, household, and profile read and write the `homebase-dev` database. Groceries, calendar, and expenses are previews on sample data.                                                       |
-| Authentication: sign in, create account with email confirmation, reset password, logout | Implemented         | Supabase Auth with verified sessions and protected `(app)` routes. A production build without configuration answers 503 (ADR 005).                                                                                     |
-| `@sveltejs/adapter-vercel` installed and passed to `sveltekit()` in `vite.config.ts`    | Implemented         | The project has no `svelte.config.js`. The build log shows `Using @sveltejs/adapter-vercel`.                                                                                                                           |
-| Production build (`npm run build`)                                                      | Implemented         | Passes on the verification machine, where Windows Developer Mode is enabled. Without symlink permission it fails on Windows. See [setup.md, section 10.1](setup.md#101-windows-symlink-error-during-production-build). |
-| Vitest configuration (`server` and `client` projects)                                   | Implemented         | See [setup.md, section 10.3](setup.md#103-verified-results-2026-12-03) for the current counts.                                                                                                                         |
-| Playwright configuration and end-to-end tests                                           | Implemented         | Sample-preview and connected modes. See [setup.md, section 10.3](setup.md#103-verified-results-2026-12-03).                                                                                                            |
-| Type checking (`svelte-check`), ESLint, and Prettier                                    | Implemented         | 0 errors and 0 warnings, 0 ESLint problems, and Prettier passes.                                                                                                                                                       |
-| Vercel project linked to the GitHub repository                                          | Planned             | No Vercel project exists yet.                                                                                                                                                                                          |
-| Environment variables in Vercel                                                         | Planned             | See section 2.3.                                                                                                                                                                                                       |
-| Supabase development and production projects                                            | Development exists  | `homebase-dev` with both migrations applied. A production project is planned; see section 3.                                                                                                                           |
-| GitHub Actions workflow (`.github/workflows/`)                                          | Planned             | The `.github` directory does not exist yet.                                                                                                                                                                            |
-| Lighthouse CI                                                                           | Planned             | No Lighthouse configuration exists yet.                                                                                                                                                                                |
-| Automated accessibility checks                                                          | Planned             | No accessibility testing package is installed.                                                                                                                                                                         |
-| Database and RLS tests                                                                  | Implemented locally | `supabase/tests/local/run-local-checks.sh`; see section 5.                                                                                                                                                             |
+| Item                                                                                    | Status              | Notes                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Application: route groups, shell, and every signed-in page                              | Implemented         | Dashboard, tasks, calendar, leaderboard, household, and profile read and write the `homebase-dev` database. Groceries and expenses are previews on sample data.                                                                               |
+| Authentication: sign in, create account with email confirmation, reset password, logout | Implemented         | Supabase Auth with verified sessions and protected `(app)` routes. A production build without configuration answers 503 (ADR 005).                                                                                                            |
+| `@sveltejs/adapter-node` passed to `sveltekit()` in `vite.config.ts`                    | Implemented         | The project has no `svelte.config.js`. `npm run build` writes a Node server to `build/`; `npm start` runs `node build`. `render.yaml` records the service.                                                                                    |
+| Production build (`npm run build`) and server smoke test                                | Implemented         | Passes on Windows without special permissions (the Node adapter creates no symlinks). The built server was started with `PORT=10000` and answered as expected; see [setup.md, section 10.5](setup.md#105-verified-results-2026-12-04-render). |
+| Vitest configuration (`server` and `client` projects)                                   | Implemented         | See [setup.md, section 10.3](setup.md#103-verified-results-2026-12-03) for the current counts.                                                                                                                                                |
+| Playwright configuration and end-to-end tests                                           | Implemented         | Sample-preview and connected modes. See [setup.md, section 10.3](setup.md#103-verified-results-2026-12-03).                                                                                                                                   |
+| Type checking (`svelte-check`), ESLint, and Prettier                                    | Implemented         | 0 errors and 0 warnings, 0 ESLint problems, and Prettier passes.                                                                                                                                                                              |
+| Render Web Service linked to the GitHub repository                                      | Ready to create     | Settings in section 2.1 and `render.yaml`. No service exists yet.                                                                                                                                                                             |
+| Environment variables on Render                                                         | Ready to enter      | See section 2.3.                                                                                                                                                                                                                              |
+| Supabase development and production projects                                            | Development exists  | `homebase-dev` with all three migrations applied. The first Render deployment points at it; a separate production project is planned (section 3).                                                                                             |
+| GitHub Actions workflow (`.github/workflows/`)                                          | Planned             | The `.github` directory does not exist yet.                                                                                                                                                                                                   |
+| Lighthouse CI                                                                           | Planned             | No Lighthouse configuration exists yet.                                                                                                                                                                                                       |
+| Automated accessibility checks                                                          | Planned             | No accessibility testing package is installed.                                                                                                                                                                                                |
+| Database and RLS tests                                                                  | Implemented locally | `supabase/tests/local/run-local-checks.sh`; see section 5.                                                                                                                                                                                    |
 
-## 2. Vercel deployment (planned)
+## 2. Render deployment
 
-### 2.1 Project setup
+### 2.1 Web Service settings
 
-1. Import the GitHub repository into Vercel as a new project.
-2. Use the SvelteKit framework preset. Vercel detects the adapter, so no custom build command is required beyond `npm run build`.
-3. Set the Node.js version in the Vercel project to 22.x, matching the version in [setup.md](setup.md#1-prerequisites). The application requires Node.js 22.17 or later.
-4. Keep the default install command (`npm install`), or change it to `npm ci` once CI relies on the lockfile.
-5. Choose a Vercel region close to the Supabase project's region, so server-side database requests are short.
+Create one **Web Service** in the Render dashboard from the GitHub repository `elorajm/homebase_final`, or apply `render.yaml` as a Blueprint. Enter exactly these values:
 
-No production URL exists yet. When a domain is assigned, it should be added to this document and to the Supabase Auth redirect list. Until then, treat any URL as unknown.
+| Setting           | Value                                                                |
+| ----------------- | -------------------------------------------------------------------- |
+| Repository        | `https://github.com/elorajm/homebase_final`                          |
+| Branch            | `main`                                                               |
+| Root directory    | leave empty                                                          |
+| Runtime           | Node                                                                 |
+| Build command     | `npm ci && npm run build`                                            |
+| Start command     | `npm start` (runs `node build`)                                      |
+| Health check path | `/login`                                                             |
+| Instance type     | Free is enough for the course project; it sleeps after idle time     |
+| Region            | Oregon (US West), the closest to the Supabase project in `us-west-2` |
+| Auto-deploy       | On commit to `main`                                                  |
+
+Render assigns the port through `PORT` and the adapter binds to `0.0.0.0` by default, so no port or host setting is needed. Node 22.19.0 is pinned by `.node-version` and `NODE_VERSION` in `render.yaml`; the application needs 22.17 or later.
+
+After the first deploy, note the service URL (`https://<service-name>.onrender.com`) in this document and add it to Supabase as described in section 3.2.
 
 ### 2.2 Environments
 
-| Environment | Trigger                              | Supabase project                             | Purpose                       |
-| ----------- | ------------------------------------ | -------------------------------------------- | ----------------------------- |
-| Local       | `npm run dev` on a developer machine | Local Supabase stack, or development project | Day-to-day work               |
-| Preview     | Every pull request                   | Development project (recommended)            | Review changes before merging |
-| Production  | Merge to `main`                      | Production project                           | Users of the live application |
+| Environment | Trigger                              | Supabase project                               | Purpose                       |
+| ----------- | ------------------------------------ | ---------------------------------------------- | ----------------------------- |
+| Local       | `npm run dev` on a developer machine | Local Supabase stack, or development project   | Day-to-day work               |
+| Production  | Push to `main`                       | `homebase-dev` now; a production project later | Users of the live application |
 
-Preview deployments must not use production data. Give them the development project's variables.
+Render can build pull-request previews when enabled on the service; they are off until the team wants them. A preview must use the development project's variables, never production data.
 
 ### 2.3 Environment variables
 
-Set these in Vercel for each environment that needs them. Use the same names as in [setup.md, section 7](setup.md#7-environment-variables).
+Enter these under the service's **Environment** tab. Use the same names as in [setup.md, section 7](setup.md#7-environment-variables). Values come from the Supabase dashboard and are never committed.
 
-| Variable                          | Preview                      | Production                  | Notes                                                                                                                    |
-| --------------------------------- | ---------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `PUBLIC_SUPABASE_URL`             | Development project URL      | Production project URL      | Public                                                                                                                   |
-| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Development publishable key  | Production publishable key  | Public. Safe only because RLS is enabled. Starts with `sb_publishable_`.                                                 |
-| `HOMEBASE_SAMPLE_PREVIEW`         | Unset                        | Unset                       | Server only. Never set it on Vercel. Without the two variables above a build answers 503 instead of serving sample data. |
-| `SUPABASE_SERVICE_ROLE_KEY`       | Only if needed               | Only if needed              | Server only. Mark it as sensitive in Vercel. Never expose it to the browser.                                             |
-| `INVITATION_HMAC_SECRET`          | A separate development value | A separate production value | Server only. Use different values per environment, so preview codes cannot be used in production.                        |
+| Variable                          | Value                                                           | Notes                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PUBLIC_SUPABASE_URL`             | The project URL, such as `https://<ref>.supabase.co`            | Public. Required; without it the server answers 503.                                                                                             |
+| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, starting with `sb_publishable_`            | Public. Safe only because RLS is enabled. Required.                                                                                              |
+| `ORIGIN`                          | The service's public URL, `https://<service-name>.onrender.com` | Required by the Node adapter behind Render's proxy, so redirects and email links use the public address. Add a custom domain here later instead. |
+| `NODE_VERSION`                    | `22.19.0`                                                       | Optional when `.node-version` is present; `render.yaml` sets it anyway.                                                                          |
+| `HOMEBASE_SAMPLE_PREVIEW`         | **Do not set**                                                  | Setting it would serve sample data from production. Leave it out entirely.                                                                       |
+
+The application reads no secret key and no database password. Do not add `SUPABASE_SERVICE_ROLE_KEY` or a database URL to the service; nothing uses them, and a leak would bypass RLS.
 
 Rules:
 
 - Do not commit values to the repository or put them in documentation.
-- Use Vercel's sensitive-variable setting for secrets, so their values cannot be read back in the dashboard.
-- Rotating `INVITATION_HMAC_SECRET` invalidates outstanding invitation codes (see [database.md, section 9](database.md#9-invitation-storage-and-redemption)).
+- `ORIGIN` must match the URL people use, including the scheme. Change it when a custom domain is added.
+- Changing any variable triggers a redeploy on Render.
 
 ### 2.4 Rollback
 
-Vercel keeps previous deployments, and any of them can be promoted again from the dashboard. Database changes are not rolled back this way. Migrations move forward, so a bad schema change is fixed with a new migration (see section 3.3).
+Render keeps previous deploys, and any successful one can be redeployed from the **Events** tab. Database changes are not rolled back this way. Migrations move forward, so a bad schema change is fixed with a new migration (see section 3.3).
 
-## 3. Supabase configuration (planned)
+## 3. Supabase configuration
 
 ### 3.1 Projects and keys
 
@@ -75,13 +87,13 @@ Vercel keeps previous deployments, and any of them can be promoted again from th
 
 ### 3.2 Authentication settings
 
-| Setting            | Planned value                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| Site URL           | The production URL, once it exists                                                    |
-| Redirect URLs      | `http://localhost:5173`, the Vercel preview URL pattern, and the production URL       |
-| Email confirmation | Enabled                                                                               |
-| Anonymous sign-ins | Disabled. Every feature requires a signed-in user.                                    |
-| Password policy    | Minimum length set by the team, with leaked-password checks if the plan supports them |
+| Setting            | Planned value                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Site URL           | `https://<service-name>.onrender.com` once the service exists (the confirmation and recovery emails link to it)                       |
+| Redirect URLs      | `http://localhost:5173/auth/confirm` and `https://<service-name>.onrender.com/auth/confirm`; add preview URLs if previews are enabled |
+| Email confirmation | Enabled                                                                                                                               |
+| Anonymous sign-ins | Disabled. Every feature requires a signed-in user.                                                                                    |
+| Password policy    | Minimum length set by the team, with leaked-password checks if the plan supports them                                                 |
 
 Confirm each setting in the dashboard and record the decision here when it is made. Do not copy dashboard screenshots containing project keys into the documentation.
 
@@ -94,7 +106,7 @@ Confirm each setting in the dashboard and record the decision here when it is ma
 
 ### 3.4 Realtime
 
-Add these tables to the `supabase_realtime` publication: `tasks`, `task_completions`, `point_transactions`, `grocery_lists`, `grocery_items`, and `calendar_events`. Realtime respects RLS, so the publication does not expose any extra data. Confirm this with a test when Realtime is implemented.
+Migration `20261204120000_calendar_events.sql` adds `calendar_events`, `tasks`, `task_completions`, and `point_transactions` to the `supabase_realtime` publication. Realtime respects RLS, so the publication does not expose any extra data; this was confirmed with a two-session live test (setup.md section 10.4). Browsers connect to Supabase Realtime directly, so the Render service sleeping does not interrupt live updates.
 
 ### 3.5 Free-tier and plan limits
 
@@ -119,8 +131,7 @@ The workflow will live in `.github/workflows/ci.yml`. The following job list is 
 Notes:
 
 - The `verify` job runs `npx playwright test` directly instead of `npm run test:e2e`. The script's `playwright install` step is already covered by `--with-deps`, so running it twice would waste time.
-- Vercel's Git integration builds previews and production deployments. The workflow does not deploy by itself.
-- The Windows symlink issue in [setup.md](setup.md#101-windows-symlink-error-during-production-build) is not expected on Linux runners. Confirm this when the workflow first runs.
+- Render's Git integration deploys `main`. The workflow does not deploy by itself.
 - Branch protection on `main` should require the `verify` job to pass before merging.
 - Secrets needed by CI, such as Supabase test credentials, are stored as GitHub Actions secrets and are never printed in logs.
 
@@ -133,7 +144,7 @@ Notes:
 | Unit tests             | Vitest, `server` project (Node.js)               | `src/**/*.{test,spec}.ts`        | Implemented: domain logic, invitation codes, recurrence dates, permissions, mock-data integrity, navigation, authentication validation, configuration and the production guard. Counts are in [setup.md, section 10.3](setup.md#103-verified-results-2026-12-03). | Keep every new rule covered                                               |
 | Component tests        | Vitest browser mode with `vitest-browser-svelte` | `src/**/*.svelte.{test,spec}.ts` | Implemented: mobile navigation, task filters, task form validation, and the sign-in, registration, and password-reset forms.                                                                                                                                      | Remaining feature components in loading, empty, success, and error states |
 | End-to-end tests       | Playwright                                       | `src/**/*.e2e.ts`                | Implemented in two modes: the sample preview (every page, desktop and mobile navigation, authentication pages) and connected mode against `.env` (redirects and validation).                                                                                      | Signed-in browser flows once a seeded test account and a mail sink exist  |
-| Database and RLS tests | SQL checks on a throwaway local cluster          | `supabase/tests/`                | Implemented: `run-local-checks.sh` applies both migrations and runs the foundation and points tests. A live run against `homebase-dev` on 2026-12-03 covered isolation, duplicate completion, reversal, and the last-admin guard (setup.md 10.3).                 | Run in CI on pull requests that change `supabase/`                        |
+| Database and RLS tests | SQL checks on a throwaway local cluster          | `supabase/tests/`                | Implemented: `run-local-checks.sh` applies all three migrations and runs the foundation, points, and calendar tests. A live run against `homebase-dev` on 2026-12-03 covered isolation, duplicate completion, reversal, and the last-admin guard (setup.md 10.3). | Run in CI on pull requests that change `supabase/`                        |
 
 Coverage thresholds have not been set. The team should decide on them after the first authentication and feature tests exist, and this document will be updated then.
 
@@ -173,14 +184,14 @@ Tools planned for this work:
 
 Automated tools find only part of WCAG. A passing automated check does not mean the requirement is fully met.
 
-## 8. Release checklist (planned)
+## 8. Release checklist
 
 Before a release to production:
 
 1. The `verify` job passes on the release commit.
-2. The preview deployment has been tested by hand on desktop and mobile widths.
-3. Any new migration has been applied to the development project and checked for RLS coverage.
-4. New environment variables have been added to Vercel for the production environment.
-5. Supabase Auth redirect URLs include the production URL.
+2. The Render deploy has been tested by hand on desktop and mobile widths.
+3. Any new migration has been applied to the Supabase project and checked for RLS coverage.
+4. New environment variables have been added to the Render service.
+5. Supabase Auth Site URL and redirect URLs include the Render URL, and `ORIGIN` matches it.
 6. The lighthouse results for the key pages are recorded, and any score below 90 has a noted reason.
 7. This document, [setup.md](setup.md), and [api.md](api.md) have been updated to match the code.

@@ -21,7 +21,7 @@ The table shows the current state of each component. The frontend is built and u
 | Browser UI        | Pages, forms, dashboard, and navigation                                           | Svelte 5, Tailwind CSS, Lucide icons | Implemented; reads and writes through `src/lib/data/` sources                                                                                    |
 | Real-time client  | Subscriptions to shared tables                                                    | Supabase JS client                   | Implemented for calendar and dashboard                                                                                                           |
 | SvelteKit server  | Session handling, page `load` functions, JSON API routes, validation, role checks | SvelteKit 3, TypeScript              | Hooks, session verification, typed data sources, and page loads are implemented. No JSON API routes; writes use PostgREST and database functions |
-| Hosting           | Runs the SvelteKit server as Vercel functions                                     | Vercel, `@sveltejs/adapter-vercel`   | Adapter installed and building; not deployed                                                                                                     |
+| Hosting           | Runs the SvelteKit server as a Node.js process behind a proxy                     | Render, `@sveltejs/adapter-node`     | Adapter installed; service settings in deployment.md                                                                                             |
 | Supabase Auth     | Account creation, login, sessions, and JWT issuance                               | Supabase Auth                        | Implemented: `src/lib/auth/supabase-provider.ts`, with the placeholder used only when no configuration is present                                |
 | PostgreSQL        | System of record, constraints, and business functions                             | Supabase PostgreSQL                  | Implemented in `supabase/migrations/` (two migrations)                                                                                           |
 | RLS policies      | Row-level access rules for every exposed table                                    | PostgreSQL policies                  | Implemented and checked by `supabase/tests/local/`                                                                                               |
@@ -76,7 +76,7 @@ flowchart LR
         RT["Supabase JS client<br/>real-time subscriptions"]
     end
 
-    subgraph Vercel ["SvelteKit server on Vercel"]
+    subgraph Render ["SvelteKit server on Render"]
         HOOKS["hooks.server.ts<br/>session validation"]
         LOAD["Page load functions<br/>+page.server.ts"]
         API["API routes<br/>+server.ts"]

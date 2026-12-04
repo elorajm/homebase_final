@@ -24,20 +24,20 @@ HomeBase is the final project for WDD 430, developed by a two-person team.
 
 ## Current status
 
-| Area                                                                                                                        | Status                                                                                               |
-| --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| SvelteKit project with strict TypeScript and Tailwind CSS (forms plugin)                                                    | Implemented                                                                                          |
-| Application shell with desktop sidebar, mobile navigation drawer, household switcher, and profile menu                      | Implemented; the switcher stores the active household in the profile                                 |
-| Authentication on Supabase Auth: sign in, create account, email confirmation, reset password, logout, verified sessions     | Implemented and tested against `homebase-dev`                                                        |
-| Route protection: every `(app)` page requires a verified session when Supabase is configured                                | Implemented                                                                                          |
-| Database: two migrations (profiles, households, memberships; invitations, tasks, completions, point ledger), RLS, functions | Applied to `homebase-dev`; remote history lists `20261120120000` and `20261203120000`                |
-| Dashboard, Tasks & Chores, Leaderboard, Household Settings, and Profile pages                                               | Backed by the database                                                                               |
-| Grocery Lists, Calendar, and Expenses pages                                                                                 | Interface on sample data; changes last until the page reloads                                        |
-| Production safety: a production build without a valid Supabase configuration refuses to serve                               | Implemented (`src/hooks.server.ts`); the sample preview needs `HOMEBASE_SAMPLE_PREVIEW=1` on purpose |
-| ESLint, Prettier, Vitest (server and browser projects), Playwright end-to-end tests, and local SQL checks                   | Implemented                                                                                          |
-| Vercel adapter (`@sveltejs/adapter-vercel`) in `vite.config.ts`                                                             | Implemented; no Vercel deployment exists yet                                                         |
-| Real-time synchronization                                                                                                   | Not implemented                                                                                      |
-| Production deployment on Vercel and GitHub Actions CI                                                                       | Planned ([docs/deployment.md](docs/deployment.md))                                                   |
+| Area                                                                                                                        | Status                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| SvelteKit project with strict TypeScript and Tailwind CSS (forms plugin)                                                    | Implemented                                                                                                |
+| Application shell with desktop sidebar, mobile navigation drawer, household switcher, and profile menu                      | Implemented; the switcher stores the active household in the profile                                       |
+| Authentication on Supabase Auth: sign in, create account, email confirmation, reset password, logout, verified sessions     | Implemented and tested against `homebase-dev`                                                              |
+| Route protection: every `(app)` page requires a verified session when Supabase is configured                                | Implemented                                                                                                |
+| Database: two migrations (profiles, households, memberships; invitations, tasks, completions, point ledger), RLS, functions | Applied to `homebase-dev`; remote history lists `20261120120000` and `20261203120000`                      |
+| Dashboard, Tasks & Chores, Leaderboard, Household Settings, and Profile pages                                               | Backed by the database                                                                                     |
+| Grocery Lists, Calendar, and Expenses pages                                                                                 | Interface on sample data; changes last until the page reloads                                              |
+| Production safety: a production build without a valid Supabase configuration refuses to serve                               | Implemented (`src/hooks.server.ts`); the sample preview needs `HOMEBASE_SAMPLE_PREVIEW=1` on purpose       |
+| ESLint, Prettier, Vitest (server and browser projects), Playwright end-to-end tests, and local SQL checks                   | Implemented                                                                                                |
+| Node adapter (`@sveltejs/adapter-node`) in `vite.config.ts`, `render.yaml`, and `npm start`                                 | Implemented; ready for a Render Web Service (docs/deployment.md section 2)                                 |
+| Real-time synchronization                                                                                                   | Not implemented                                                                                            |
+| Production deployment on Render and GitHub Actions CI                                                                       | Render settings documented; service not yet created. CI planned ([docs/deployment.md](docs/deployment.md)) |
 
 ## Pages
 
@@ -77,7 +77,7 @@ Every form validates its input. Without a Supabase configuration, the forms repo
 | Styling                  | Tailwind CSS 4.3.5 with `@tailwindcss/forms`      | Installed                     |
 | Icons                    | `@lucide/svelte` 1.76.0                           | Installed                     |
 | Build tool               | Vite 8.3.8                                        | Installed                     |
-| Hosting adapter          | `@sveltejs/adapter-vercel` 7.0.5                  | Installed; deployment planned |
+| Hosting adapter          | `@sveltejs/adapter-node` 6.0.6                    | Installed; Render Web Service |
 | Database                 | Supabase PostgreSQL                               | In use (`homebase-dev`)       |
 | Authentication           | Supabase Auth                                     | In use                        |
 | Authorization            | Row Level Security and security definer functions | In use                        |
@@ -169,17 +169,18 @@ Open the local address printed in the terminal (typically `http://localhost:5173
 
 ## Scripts
 
-| Command             | What it does                                                         |
-| ------------------- | -------------------------------------------------------------------- |
-| `npm run dev`       | Starts the development server                                        |
-| `npm run build`     | Creates a production build with the Vercel adapter                   |
-| `npm run preview`   | Serves the production build locally                                  |
-| `npm run check`     | Syncs generated SvelteKit types and runs `svelte-check`              |
-| `npm run lint`      | Checks Prettier formatting and runs ESLint                           |
-| `npm run format`    | Formats the project with Prettier                                    |
-| `npm run test:unit` | Runs Vitest (watch mode by default; add `-- --run` for a single run) |
-| `npm run test:e2e`  | Installs Playwright browsers and runs the end-to-end tests           |
-| `npm test`          | Runs the unit tests once, then the end-to-end tests                  |
+| Command             | What it does                                                              |
+| ------------------- | ------------------------------------------------------------------------- |
+| `npm run dev`       | Starts the development server                                             |
+| `npm run build`     | Creates the production Node server in `build/`                            |
+| `npm start`         | Runs the production server (`node build`); reads `PORT`, `HOST`, `ORIGIN` |
+| `npm run preview`   | Serves the production build locally                                       |
+| `npm run check`     | Syncs generated SvelteKit types and runs `svelte-check`                   |
+| `npm run lint`      | Checks Prettier formatting and runs ESLint                                |
+| `npm run format`    | Formats the project with Prettier                                         |
+| `npm run test:unit` | Runs Vitest (watch mode by default; add `-- --run` for a single run)      |
+| `npm run test:e2e`  | Installs Playwright browsers and runs the end-to-end tests                |
+| `npm test`          | Runs the unit tests once, then the end-to-end tests                       |
 
 ## Documentation
 
@@ -189,7 +190,7 @@ Open the local address printed in the terminal (typically `http://localhost:5173
 | [docs/system.md](docs/system.md)                                                                         | Architecture, route groups, request flows, security boundaries, and role permissions          |
 | [docs/api.md](docs/api.md)                                                                               | API design reference; the shipped app uses PostgREST and database functions instead           |
 | [docs/database.md](docs/database.md)                                                                     | PostgreSQL schema, constraints, RLS policies, and functions                                   |
-| [docs/deployment.md](docs/deployment.md)                                                                 | Vercel, Supabase, GitHub Actions, testing, and accessibility plans                            |
+| [docs/deployment.md](docs/deployment.md)                                                                 | Render deployment settings, Supabase, GitHub Actions, testing, and accessibility plans        |
 | [docs/adrs/001-sveltekit.md](docs/adrs/001-sveltekit.md)                                                 | Decision to use SvelteKit                                                                     |
 | [docs/adrs/002-supabase.md](docs/adrs/002-supabase.md)                                                   | Decision to use Supabase PostgreSQL and Supabase Auth                                         |
 | [docs/adrs/003-points-and-invitations.md](docs/adrs/003-points-and-invitations.md)                       | Decisions for automatic points and invitation codes                                           |

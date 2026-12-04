@@ -1,0 +1,24 @@
+# Render Blueprint for HomeBase (docs/deployment.md section 2).
+#
+# Creating the Web Service by hand in the Render dashboard with the same values works too; this
+# file records them. Environment variable values are entered in the dashboard, never here.
+services:
+  - type: web
+    name: homebase
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: 22.19.0
+      - key: PUBLIC_SUPABASE_URL
+        sync: false
+      - key: PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      # The public URL of this service, so redirects and email links use it behind Render's proxy.
+      - key: ORIGIN
+        sync: false
+      # Do not add HOMEBASE_SAMPLE_PREVIEW. Production must never serve sample data.
